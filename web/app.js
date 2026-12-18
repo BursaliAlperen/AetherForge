@@ -129,7 +129,6 @@ skills,
 function updateCount(){$("countText").textContent=String($("concept").value.length);}
 $("concept").addEventListener("input",updateCount);
 $("themeBtn").addEventListener("click",()=>$("themeModal").hidden=false);
-$("libraryBtn").addEventListener("click",()=>{$("libraryModal").hidden=false;renderLibrary();});
 document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>b.closest(".modal-backdrop").hidden=true));
 document.querySelectorAll(".modal-backdrop").forEach(m=>m.addEventListener("click",e=>{if(e.target===m)m.hidden=true;}));
 $("homesteadChoice").addEventListener("click",()=>{$("themeLabel").textContent="Homestead v1 (7x0)";$("themeModal").hidden=true;notify("HOMESTEAD V1 ACTIVE");});
