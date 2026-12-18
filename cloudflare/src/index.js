@@ -12,6 +12,7 @@ const KINDS = ["ParticleEmitter","Beam","Trail","NeonRing","CoreFlash"];
 const TEXTURES = ["Smoke","Impact","Spark","Beam","BeamAlt","Inferno","BaseplateStud"];
 const PROVIDER_BASE_URL = "https://bansos.gratis/v1";
 const PROVIDER_MODEL = "deepseek-v4.1-flash-1017";
+const CLOUDFLARE_MODEL = "@cf/zai-org/glm-4.7-flash";
 const MODEL_HIGH = PROVIDER_MODEL;
 const MODEL_ULTRA = PROVIDER_MODEL;
 const MODEL_EXTREME = PROVIDER_MODEL;
@@ -230,8 +231,8 @@ function systemPrompt(body, singleSlot) {
     "Element hint: "+body.element+". Quality: "+body.quality+". User brief: "+(body.prompt||"Create an original anime-stylized VFX concept."),
   ].join("\n");
 }
-async function generate(env, body) {
-  if (!env.BANSOS_API_KEY) throw new Error("BANSOS_API_KEY secret is not configured in Cloudflare Worker");
+async function generateDeepseek(env, body) {
+  if (!env.BANSOS_API_KEY) throw new Error("BANSOS_API_KEY secret is not configured");
   const perSkillTokens = body.quality === "Extreme" ? 3000 : body.quality === "Ultra" ? 2600 : 2200;
   const generated = await Promise.all(SLOTS.map(async (slot) => {
     const response = await fetch(PROVIDER_BASE_URL + "/chat/completions", {
@@ -256,21 +257,67 @@ async function generate(env, body) {
     });
     const text = await response.text();
     let data;
-    try { data = JSON.parse(text); } catch { throw new Error("Provider returned invalid JSON (HTTP " + response.status + ")"); }
+    try { data = JSON.parse(text); } catch { throw new Error("DeepSeek API returned invalid JSON (HTTP " + response.status + ")"); }
     if (!response.ok) {
       const detail = data?.error?.message || data?.error || data?.message || ("HTTP " + response.status);
-      throw new Error("Bansos API error: " + String(detail).slice(0, 350));
+      throw new Error("DeepSeek API error: " + String(detail).slice(0, 350));
     }
     const parsed = extractObject(data);
-    if (!parsed || typeof parsed !== "object" || !parsed.skill) throw new Error("API omitted skill " + slot);
+    if (!parsed || typeof parsed !== "object" || !parsed.skill) throw new Error("DeepSeek omitted skill " + slot);
     return parsed;
   }));
   const category = cleanText(generated[0].category, "Original VFX", 48);
   const skills = generated.map((entry, index) => {
-    if (!entry.skill || entry.skill.slot !== SLOTS[index]) throw new Error("AI returned an invalid slot for " + SLOTS[index]);
+    if (!entry.skill || entry.skill.slot !== SLOTS[index]) throw new Error("DeepSeek returned an invalid slot for " + SLOTS[index]);
     return entry.skill;
   });
-  return normalizeModel({ category, skills }, body.element, body.quality, body.prompt || "");
+  const result = normalizeModel({ category, skills }, body.element, body.quality, body.prompt || "");
+  result.providerUsed = "deepseek";
+  return result;
+}
+
+async function generateCloudflare(env, body) {
+  if (!env.AI || typeof env.AI.run !== "function") throw new Error("Cloudflare Workers AI binding is unavailable");
+  const perSkillTokens = body.quality === "Extreme" ? 3000 : body.quality === "Ultra" ? 2600 : 2200;
+  const generated = await Promise.all(SLOTS.map(async (slot) => {
+    const output = await env.AI.run(CLOUDFLARE_MODEL, {
+      messages: [
+        { role: "system", content: systemPrompt(body, slot) },
+        { role: "user", content: "Create only slot " + slot + " now. Return {category, skill} as valid JSON. Each layer must have original geometry and timing for this exact visual idea." }
+      ],
+      response_format: { type: "json_object" },
+      max_tokens: perSkillTokens,
+      temperature: 0.94,
+    });
+    const parsed = extractObject(output);
+    if (!parsed || typeof parsed !== "object" || !parsed.skill) throw new Error("Cloudflare AI omitted skill " + slot);
+    return parsed;
+  }));
+  const category = cleanText(generated[0].category, "Original VFX", 48);
+  const skills = generated.map((entry, index) => {
+    if (!entry.skill || entry.skill.slot !== SLOTS[index]) throw new Error("Cloudflare AI returned an invalid slot for " + SLOTS[index]);
+    return entry.skill;
+  });
+  const result = normalizeModel({ category, skills }, body.element, body.quality, body.prompt || "");
+  result.providerUsed = "cloudflare";
+  return result;
+}
+
+async function generate(env, body) {
+  const requested = body.provider === "DEEPSEEK" ? "DEEPSEEK" : "AUTO";
+  if (requested === "DEEPSEEK") return generateDeepseek(env, body);
+  let cloudflareError = null;
+  try {
+    return await generateCloudflare(env, body);
+  } catch (error) {
+    cloudflareError = String(error).slice(0, 300);
+  }
+  if (!env.BANSOS_API_KEY) {
+    throw new Error("Cloudflare AI failed and DeepSeek fallback key is not configured. Cloudflare: " + cloudflareError);
+  }
+  const fallback = await generateDeepseek(env, body);
+  fallback.fallbackReason = cloudflareError;
+  return fallback;
 }
 async function rateAllowed(env, ip) {
   if (!env.JOBS) return false;
@@ -286,7 +333,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method==="GET" && url.pathname==="/health") {
-      return json({status:"ok",service:"AetherForge Magic Lab",provider:"Bansos OpenAI-compatible API",configured:Boolean(env.BANSOS_API_KEY),models:{High:PROVIDER_MODEL,Ultra:PROVIDER_MODEL,Extreme:PROVIDER_MODEL},supportedElements:ELEMENTS.length,apiKeyConfigured:Boolean(env.BANSOS_API_KEY)});
+      return json({status:"ok",service:"AetherForge Magic Lab",provider:"Cloudflare AUTO + DeepSeek fallback",configured:Boolean(env.AI)||Boolean(env.BANSOS_API_KEY),cloudflareReady:Boolean(env.AI),deepseekReady:Boolean(env.BANSOS_API_KEY),models:{cloudflare:CLOUDFLARE_MODEL,deepseek:PROVIDER_MODEL},supportedElements:ELEMENTS.length});
     }
     if (request.method==="OPTIONS") return new Response(null,{status:204,headers:{"access-control-allow-origin":"*","access-control-allow-methods":"GET, POST, OPTIONS","access-control-allow-headers":"Content-Type"}});
     if (request.method!=="POST" || url.pathname!=="/generate-skill") return json({error:"Not found"},404);
@@ -308,6 +355,7 @@ export default {
     const requestBody = {
       element:body.element || "AUTO", quality:body.quality,
       prompt:typeof body.prompt==="string" ? body.prompt.replace(/[\u0000-\u001f]/g," ").trim() : undefined,
+      provider:body.provider==="DEEPSEEK" ? "DEEPSEEK" : "AUTO",
     };
     try {
       const result=await generate(env,requestBody);
@@ -318,7 +366,7 @@ export default {
       return json({
         error: quotaExhausted ? "External AI provider quota exhausted" : "External AI generation failed; no local fallback is enabled",
         detail,
-        provider: "Bansos OpenAI-compatible API"
+        provider: "Cloudflare AUTO + DeepSeek fallback"
       }, quotaExhausted ? 429 : 502);
     }
   }
