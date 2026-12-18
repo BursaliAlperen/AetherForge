@@ -17,6 +17,7 @@ local COLORS = {
  ["Flame Rain"]=Color3.fromRGB(245,105,35), Aura=Color3.fromRGB(145,95,235)
 }
 local selectedType, currentSpec, currentPrompt = "Fireball", nil, ""
+local historyEntries = {}
 local busy, darkTheme = false, false
 local themeObjects = {}
 local function make(class, props, parent)
@@ -40,7 +41,7 @@ make("UIStroke",{Color=Color3.fromRGB(222,228,238),Thickness=1},left)
 local right=make("Frame",{Position=UDim2.new(.39,7,0,0),Size=UDim2.new(.61,-7,1,0),BackgroundColor3=Color3.new(1,1,1),BorderSizePixel=0},body)
 make("UICorner",{CornerRadius=UDim.new(0,14)},right)
 make("UIStroke",{Color=Color3.fromRGB(222,228,238),Thickness=1},right)
-local chatTitle=make("TextLabel",{BackgroundTransparency=1,Position=UDim2.fromOffset(14,10),Size=UDim2.new(1,-28,0,24),Text="AI CREATION CHAT",Font=Enum.Font.GothamBold,TextSize=13,TextColor3=Color3.fromRGB(35,48,70),TextXAlignment=Enum.TextXAlignment.Left},left)
+local chatTitle=make("TextLabel",{BackgroundTransparency=1,Position=UDim2.fromOffset(14,10),Size=UDim2.new(1,-28,0,24),Text="AI CHAT  •  HISTORY",Font=Enum.Font.GothamBold,TextSize=13,TextColor3=Color3.fromRGB(35,48,70),TextXAlignment=Enum.TextXAlignment.Left},left)
 local chat=make("ScrollingFrame",{Position=UDim2.fromOffset(10,42),Size=UDim2.new(1,-20,1,-178),BackgroundColor3=Color3.fromRGB(247,249,252),BorderSizePixel=0,ScrollBarThickness=4,CanvasSize=UDim2.new(),AutomaticCanvasSize=Enum.AutomaticSize.Y},left)
 make("UICorner",{CornerRadius=UDim.new(0,10)},chat)
 local chatLayout=make("UIListLayout",{Padding=UDim.new(0,8),SortOrder=Enum.SortOrder.LayoutOrder},chat)
@@ -84,7 +85,13 @@ make("UICorner",{CornerRadius=UDim.new(0,10)},viewport)
 local world=make("WorldModel",{},viewport)
 local camera=Instance.new("Camera"); camera.Parent=viewport; viewport.CurrentCamera=camera
 camera.CFrame=CFrame.lookAt(Vector3.new(0,8,25),Vector3.new(0,5,0))
-local previewHint=make("TextLabel",{BackgroundTransparency=1,Position=UDim2.new(0,12,.66,45),Size=UDim2.new(1,-24,0,18),Text="No character required • isolated 3D effect stage",Font=Enum.Font.Gotham,TextSize=10,TextColor3=Color3.fromRGB(120,133,154),TextXAlignment=Enum.TextXAlignment.Left},right)
+local previewHint=make("TextLabel",{BackgroundTransparency=1,Position=UDim2.new(0,12,.66,45),Size=UDim2.new(1,-24,0,18),Text="2D sprites only • no character or visible geometry",Font=Enum.Font.Gotham,TextSize=10,TextColor3=Color3.fromRGB(120,133,154),TextXAlignment=Enum.TextXAlignment.Left},right)
+local previewControls=make("Frame",{BackgroundTransparency=1,AnchorPoint=Vector2.new(1,0),Position=UDim2.new(1,-10,.66,42),Size=UDim2.fromOffset(250,24)},right)
+make("UIListLayout",{FillDirection=Enum.FillDirection.Horizontal,HorizontalAlignment=Enum.HorizontalAlignment.Right,Padding=UDim.new(0,4)},previewControls)
+local zoomOut=actionButton("−",Color3.fromRGB(105,120,145),previewControls,.13)
+local zoomIn=actionButton("+",Color3.fromRGB(105,120,145),previewControls,.13)
+local emitToggle=actionButton("EMIT VIEW: OFF",Color3.fromRGB(65,112,210),previewControls,.70)
+local previewZoom=24
 local moduleLabel=make("TextLabel",{BackgroundTransparency=1,Position=UDim2.new(0,12,.66,69),Size=UDim2.new(1,-24,0,20),Text="GENERATED MODULESCRIPT",Font=Enum.Font.GothamBold,TextSize=11,TextColor3=Color3.fromRGB(35,48,70),TextXAlignment=Enum.TextXAlignment.Left},right)
 local code=make("TextBox",{Name="ModuleScriptOutput",Position=UDim2.new(0,10,.66,92),Size=UDim2.new(1,-20,.34,-132),BackgroundColor3=Color3.fromRGB(247,249,252),TextColor3=Color3.fromRGB(44,59,83),PlaceholderText="Generate an effect to build its ModuleScript...",Text="",Font=Enum.Font.Code,TextSize=10,TextWrapped=false,MultiLine=true,ClearTextOnFocus=false,TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,BorderSizePixel=0},right)
 make("UICorner",{CornerRadius=UDim.new(0,8)},code)
@@ -154,7 +161,8 @@ local function render(kind,spec)
  end
  local rgb=spec and spec.colorRGB or {255,105,35}
  viewport.BackgroundColor3=Color3.fromRGB(248,250,253)
- camera.CFrame=CFrame.lookAt(Vector3.new(0,0,math.max(8,tonumber(spec and spec.cameraZoom) or 24)),Vector3.new(0,0,0))
+ previewZoom=math.clamp(tonumber(spec and spec.cameraZoom) or 24,8,60)
+ camera.CFrame=CFrame.lookAt(Vector3.new(0,0,previewZoom),Vector3.new(0,0,0))
  previewTitle.Text="2D PARTICLE PREVIEW  •  "..string.upper(kind)
  previewHint.Text=tostring(#layers).." layered ParticleEmitters • invisible anchor • no meshes or 3D geometry"
 end
@@ -225,6 +233,7 @@ local function runAI(mode)
  if #text:gsub("%s","")<3 then status.Text="Enter a longer prompt first."; return end
  busy=true; generate.Text=mode=="improve" and "IMPROVING..." or "GENERATING..."
  message(text,false)
+ table.insert(historyEntries,{prompt=text,kind=selectedType,mode=mode,at=os.date("%H:%M:%S")})
  local query=text
  if mode=="improve" then query="Improve and significantly refine this Roblox VFX design. Add more visual depth, distinct layered shapes, richer motion and better composition while keeping it performant. Existing idea: "..text end
  status.Text="Contacting free Cloudflare Workers AI..."
@@ -247,8 +256,19 @@ local function runAI(mode)
  generate.Text="GENERATE"; busy=false
 end
 generate.Activated:Connect(function() runAI("generate") end)
+zoomIn.Activated:Connect(function() previewZoom=math.max(8,previewZoom-3); camera.CFrame=CFrame.lookAt(Vector3.new(0,0,previewZoom),Vector3.new(0,0,0)) end)
+zoomOut.Activated:Connect(function() previewZoom=math.min(60,previewZoom+3); camera.CFrame=CFrame.lookAt(Vector3.new(0,0,previewZoom),Vector3.new(0,0,0)) end)
+emitToggle.Activated:Connect(function()
+ emitView=not emitView
+ for _,entry in ipairs(previewEmitters) do
+  entry.emitter.Enabled=emitView
+  entry.emitter.Rate=emitView and entry.rate or 0
+  if not emitView then entry.emitter:Emit(entry.count) end
+ end
+ emitToggle.Text=emitView and "EMIT VIEW: ON" or "EMIT VIEW: OFF"
+end)
 improve.Activated:Connect(function() runAI("improve") end)
-clear.Activated:Connect(function() prompt.Text=""; code.Text=""; currentSpec=nil; currentPrompt=""; clearWorld(); previewTitle.Text="2D PARTICLE PREVIEW  •  EMPTY STAGE"; status.Text="Workspace cleared"; for _,v in ipairs(chat:GetChildren()) do if v:IsA("TextLabel") then v:Destroy() end end; message("Workspace cleared. Describe a new effect.",true) end)
+clear.Activated:Connect(function() prompt.Text=""; code.Text=""; currentSpec=nil; currentPrompt=""; clearWorld(); previewTitle.Text="2D PARTICLE PREVIEW  •  EMPTY STAGE"; status.Text="Workspace cleared"; message("Preview cleared. Previous prompts remain in chat history.",true) end)
 copy.Activated:Connect(function() code:CaptureFocus(); code.CursorPosition=#code.Text+1; status.Text="Code selected in the ModuleScript box. Use Select All → Copy." end)
 saveModule.Activated:Connect(function() status.Text="Create a ModuleScript in ReplicatedStorage and paste the full code from this panel." end)
 themeBtn.Activated:Connect(function()
