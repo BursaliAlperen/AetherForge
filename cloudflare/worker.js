@@ -124,7 +124,7 @@ const userPrompt="AGENT CONVERSATION CONTEXT: "+conversationContext+"\\nUse the 
   let result=null,usedModel=null,lastError=null,raw="";
   for(const model of modelOrder){
    try{
-    const modelOptions={messages:[{role:"system",content:SYSTEM},{role:"user",content:userPrompt}],max_completion_tokens:4200,temperature:.35,};
+    const modelOptions={messages:[{role:"system",content:SYSTEM},{role:"user",content:userPrompt}],max_completion_tokens:2600,temperature:.35,};
     if(model==="@cf/zai-org/glm-4.7-flash"){
      modelOptions.chat_template_kwargs={enable_thinking:false,clear_thinking:true};
      modelOptions.reasoning_effort=null;
