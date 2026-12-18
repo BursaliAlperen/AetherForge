@@ -1,0 +1,63 @@
+{
+  "schema": "aetherforge.roblox.v1",
+  "version": "0.1.0",
+  "description": "AetherForge Roblox runtime manifest. Data only; no remote code execution.",
+  "textureCategories": [
+    {
+      "id": "flipbook",
+      "label": "Flipbook / Sprite Sheets",
+      "target": 1000,
+      "verifiedCount": 0
+    },
+    {
+      "id": "flame",
+      "label": "Flame / Fire",
+      "target": 1000,
+      "verifiedCount": 0
+    },
+    {
+      "id": "smoke",
+      "label": "Smoke / Mist",
+      "target": 1000,
+      "verifiedCount": 0
+    },
+    {
+      "id": "beam",
+      "label": "Beam / Energy",
+      "target": 1000,
+      "verifiedCount": 0
+    },
+    {
+      "id": "impact",
+      "label": "Impact / Shockwave",
+      "target": 1000,
+      "verifiedCount": 0
+    },
+    {
+      "id": "aura",
+      "label": "Aura / Magic",
+      "target": 1000,
+      "verifiedCount": 0
+    },
+    {
+      "id": "slash",
+      "label": "Slash / Trails",
+      "target": 1000,
+      "verifiedCount": 0
+    },
+    {
+      "id": "rune",
+      "label": "Runes / Symbols",
+      "target": 1000,
+      "verifiedCount": 0
+    }
+  ],
+  "assets": [],
+  "generation": {
+    "provider": "homestead",
+    "configured": false,
+    "endpoint": null,
+    "model": "Homestead",
+    "note": "Set a verified provider endpoint in the secure backend; never put API keys in Roblox client scripts."
+  }
+}
