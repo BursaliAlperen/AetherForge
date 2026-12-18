@@ -1,4 +1,5 @@
-// AetherForge — free-tier Cloudflare Workers AI gateway.
+// LEGACY / UNUSED: Wrangler now deploys src/index.ts. Kept only for rollback reference.
+// Active authenticated Magic Lab endpoint is cloudflare/src/index.ts.
 // No Gemini key and no external model API key. Configure the Workers AI binding in Wrangler.
 const TYPES=["Beam","Crater","Fireball","Shockwave","Flame Rain","Aura","Slash","Explosion","Meteor","Magic Circle"];
 const TYPE_TERMS={
