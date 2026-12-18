@@ -131,7 +131,7 @@ local info = make("TextLabel", {
 
 
 local function buildModuleSource(kind, promptText)
-    local promptLine = string.gsub(string.gsub(promptText or "", "[\\r\\n]", " "), "%-", " ")
+    local promptLine = string.gsub(string.gsub(promptText or "", "[%c]", " "), "%-", " ")
     promptLine = string.sub(promptLine, 1, 160)
     local body
     if kind == "Beam" then
