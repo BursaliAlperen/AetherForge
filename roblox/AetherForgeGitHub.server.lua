@@ -17,6 +17,8 @@ local function remote(name)
 end
 local fetchManifest=remote("FetchManifest")
 local generate=remote("GenerateVFX")
+local startJob=remote("StartVFX")
+local pollJob=remote("PollVFX")
 local function manifest()
  if cached and os.clock()-cachedAt<CACHE_SECONDS then return cached end
  local ok,body=pcall(function() return HttpService:GetAsync(MANIFEST_URL,true) end)
@@ -27,21 +29,36 @@ local function manifest()
 end
 fetchManifest.OnServerInvoke=function() return manifest() end
 local ALLOWED={Auto=true,Beam=true,Crater=true,Fireball=true,Shockwave=true,["Flame Rain"]=true,Aura=true,Slash=true,Explosion=true,Meteor=true,["Magic Circle"]=true}
-generate.OnServerInvoke=function(player,prompt,selectedType,mode,options)
+local function makePayload(prompt,selectedType,mode,options)
+ return {prompt=prompt,selectedType=ALLOWED[selectedType] and selectedType or "Auto",mode=mode=="improve" and "improve" or "generate",style=type(options)=="table" and tostring(options.style or "Anime Sprite") or "Anime Sprite",quality=type(options)=="table" and tostring(options.quality or "Ultra") or "Ultra",textureMode=type(options)=="table" and tostring(options.textureMode or "Auto Best") or "Auto Best",previousSpec=type(options)=="table" and options.previousSpec or nil,modelPreference=type(options)=="table" and tostring(options.modelPreference or "") or nil,conversation=type(options)=="table" and options.conversation or nil}
+end
+startJob.OnServerInvoke=function(player,prompt,selectedType,mode,options)
  if type(prompt)~="string" or #prompt<3 or #prompt>700 then return {ok=false,error="Prompt must be 3–700 characters"} end
  local now=os.clock()
  if now-(requestTimes[player.UserId] or 0)<5 then return {ok=false,error="Wait 5 seconds between generations"} end
  requestTimes[player.UserId]=now
  local ok,response=pcall(function()
-  return HttpService:RequestAsync({Url=AI_ENDPOINT,Method="POST",Headers={["Content-Type"]="application/json"},Body=HttpService:JSONEncode({prompt=prompt,selectedType=ALLOWED[selectedType] and selectedType or "Auto",mode=mode=="improve" and "improve" or "generate",style=type(options)=="table" and tostring(options.style or "Anime Sprite") or "Anime Sprite",quality=type(options)=="table" and tostring(options.quality or "Ultra") or "Ultra",textureMode=type(options)=="table" and tostring(options.textureMode or "Auto Best") or "Auto Best",previousSpec=type(options)=="table" and options.previousSpec or nil,modelPreference=type(options)=="table" and tostring(options.modelPreference or "") or nil,conversation=type(options)=="table" and options.conversation or nil})})
+  return HttpService:RequestAsync({Url=AI_ENDPOINT:gsub("/v1/generate$","/v1/jobs"),Method="POST",Headers={["Content-Type"]="application/json"},Body=HttpService:JSONEncode(makePayload(prompt,selectedType,mode,options))})
  end)
- if not ok or not response.Success then warn("[AetherForge] Workers AI request failed",ok and response.StatusCode or response); return {ok=false,error="Cloudflare Workers AI HTTP "..tostring(response.StatusCode or "request error")..": "..string.sub(tostring(response.Body or response),1,260)} end
+ if not ok then return {ok=false,error="Could not start AI job: "..tostring(response)} end
+ if not response.Success then return {ok=false,error="Cloudflare job start HTTP "..tostring(response.StatusCode)..": "..string.sub(response.Body or "",1,220)} end
  local parsed,data=pcall(function() return HttpService:JSONDecode(response.Body) end)
- if not parsed or type(data)~="table" or data.ok~=true or type(data.spec)~="table" then return {ok=false,error=type(data)=="table" and data.error or "Invalid AI response"} end
- local spec=data.spec
- if not ALLOWED[spec.effectType] or spec.effectType=="Auto" then spec.effectType=type(data.detectedType)=="string" and data.detectedType or "Fireball" end
- if type(spec.layers)~="table" or #spec.layers<3 then return {ok=false,error="AI did not return enough particle layers. Try Improve."} end
- return {ok=true,provider="Cloudflare Workers AI",model=data.model,spec=spec}
+ if not parsed or type(data)~="table" or type(data.jobId)~="string" then return {ok=false,error="Cloudflare returned an invalid job id"} end
+ return {ok=true,jobId=data.jobId,status=data.status or "running"}
+end
+pollJob.OnServerInvoke=function(player,jobId)
+ if type(jobId)~="string" or #jobId>80 or not jobId:match("^[%w%-]+$") then return {status="error",error="Invalid job id"} end
+ local ok,response=pcall(function()
+  return HttpService:RequestAsync({Url=AI_ENDPOINT:gsub("/v1/generate$","/v1/jobs/")..jobId,Method="GET"})
+ end)
+ if not ok then return {status="error",error="Job status request failed: "..tostring(response)} end
+ if not response.Success then return {status="error",error="Cloudflare job poll HTTP "..tostring(response.StatusCode)} end
+ local parsed,data=pcall(function() return HttpService:JSONDecode(response.Body) end)
+ if not parsed or type(data)~="table" then return {status="error",error="Invalid job status response"} end
+ return data
+end
+generate.OnServerInvoke=function(player,prompt,selectedType,mode,options)
+ return startJob.OnServerInvoke(player,prompt,selectedType,mode,options)
 end
 Players.PlayerRemoving:Connect(function(p) requestTimes[p.UserId]=nil end)
 print("[AetherForge] Cloudflare Workers AI bridge ready.")
