@@ -68,5 +68,8 @@ The authenticated AI generation endpoint and Roblox server bridge are documented
 - Wrangler configuration: [cloudflare/wrangler.toml](cloudflare/wrangler.toml)
 - GitHub Actions deployment: [.github/workflows/deploy.yml](.github/workflows/deploy.yml)
 - Roblox server bridge: [roblox/CloudflareSkillBridge.lua](roblox/CloudflareSkillBridge.lua)
+- Server integration: [roblox/AetherForgeServer.server.lua](roblox/AetherForgeServer.server.lua)
+- Verified texture map: [roblox/TextureLibrary.lua](roblox/TextureLibrary.lua)
+- Standalone VFX exporter: [roblox/SkillGenerator.lua](roblox/SkillGenerator.lua)
 
 The Worker uses the Cloudflare Workers AI binding. A separate AI_API_KEY is not required; AETHERFORGE_SECRET is the required bearer credential. The Worker validates and normalizes all six skill slots and ten layers per skill. Roblox resolves texture keys only through the existing TextureLibrary.Verified allowlist.
