@@ -38,7 +38,8 @@ Numeric values only. Keep values within sensible Roblox ranges. Effect types mus
 function json(data,status=200){return new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","access-control-allow-origin":"*","access-control-allow-methods":"GET,POST,OPTIONS","access-control-allow-headers":"content-type,x-aetherforge-token"}})}
 function clamp(v,a,b,d){v=Number(v);return Number.isFinite(v)?Math.max(a,Math.min(b,v)):d}
 function normalize(s,selectedType,textureMode,prompt){
- const layers=Array.isArray(s.layers)?s.layers.slice(0,18):[];
+ const modelLayers=Array.isArray(s.layers)?s.layers:(Array.isArray(s.visualLayers)&&s.visualLayers.some(x=>x&&typeof x==="object")?s.visualLayers:(Array.isArray(s.emitters)?s.emitters:[]));
+  const layers=modelLayers.slice(0,18);
  const clean=layers.map((l,i)=>{
   const role=(String(l.role||"")+" "+String(l.name||"")+" "+String(prompt||"")).toLowerCase();
   const modeCategory={Flame:"flame",Smoke:"smoke",Beam:"beam",Impact:"impact",Aura:"aura",Slash:"slash",Rune:"rune"};
@@ -89,10 +90,10 @@ function normalize(s,selectedType,textureMode,prompt){
  });
  return {
   effectType:TYPES.includes(s.effectType)?s.effectType:selectedType,
-  colorRGB:Array.isArray(s.colorRGB)&&s.colorRGB.length===3?s.colorRGB.map(v=>clamp(v,0,255,255)):[255,100,35],
+  colorRGB:Array.isArray(s.colorRGB)&&s.colorRGB.length===3?s.colorRGB.map(v=>clamp(v,0,255,255)):(Array.isArray(s.colorRGB?.primary)&&s.colorRGB.primary.length===3?s.colorRGB.primary.map(v=>clamp(v,0,255,255)):[255,100,35]),
   scale:clamp(s.scale,.2,5,1),particleCount:clamp(s.particleCount,8,160,60),
   cameraZoom:clamp(s.cameraZoom,8,60,24),duration:clamp(s.duration,1,15,5),
-  visualLayers:Array.isArray(s.visualLayers)?s.visualLayers.slice(0,12).map(x=>String(x).slice(0,50)):clean.map(x=>x.name),
+  visualLayers:Array.isArray(s.visualLayers)?s.visualLayers.slice(0,12).map(x=>String(x&&typeof x==="object"?(x.name||x.role||"Particle Layer"):x).slice(0,50)):clean.map(x=>x.name),
   designNotes:String(s.designNotes||"Layered 2D particle effect").slice(0,240),
   layers:clean.length>=3?clean:[]
  };
@@ -138,7 +139,7 @@ const userPrompt="AGENT CONVERSATION CONTEXT: "+conversationContext+"\\nUse the 
   let result=null,usedModel=null,lastError=null,raw="";
   for(const model of modelOrder){
    try{
-    const modelOptions={messages:[{role:"system",content:SYSTEM},{role:"user",content:userPrompt}],max_completion_tokens:4200,temperature:.35,};
+    const modelOptions={messages:[{role:"system",content:SYSTEM},{role:"user",content:userPrompt}],max_completion_tokens:4200,temperature:.25,response_format:{type:"json_object"}};
     if(model==="@cf/zai-org/glm-4.7-flash"){
      modelOptions.chat_template_kwargs={enable_thinking:false,clear_thinking:true};
      modelOptions.reasoning_effort=null;
