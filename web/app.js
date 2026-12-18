@@ -1,10 +1,17 @@
 const $ = id => document.getElementById(id);
 const TEXTURES=[
- {id:"7435090396",name:"Volcanic Smoke",role:"Smoke / ash"},
- {id:"104640407878363",name:"Impact Burst",role:"Impact / explosion"},
- {id:"7483882144",name:"Embers & Sparks",role:"Spark / ember"},
- {id:"7382246703",name:"Energy Beam",role:"Beam / streak"},
- {id:"10418703650",name:"Rotating Inferno",role:"Spiral / flame"}
+ {id:"125642517214853",name:"Anime Flame Wisps",role:"4×4 flame flipbook"},
+ {id:"115360200531267",name:"Spiral Embers",role:"4×4 spiral flipbook"},
+ {id:"7484042555",name:"Cinder Sparks",role:"spark burst"},
+ {id:"8388159816",name:"Flame Rings",role:"ring / shockwave"},
+ {id:"7511840121",name:"Core Beam",role:"energy streak"},
+ {id:"7435090396",name:"Volcanic Smoke",role:"smoke / ash"},
+ {id:"104640407878363",name:"Impact Burst",role:"impact / explosion"},
+ {id:"7483882144",name:"Embers & Sparks",role:"spark / ember"},
+ {id:"7382246703",name:"Energy Beam",role:"beam / streak"},
+ {id:"10418703650",name:"Rotating Inferno",role:"spiral / flame"},
+ {id:"9922947813",name:"Smoke Mist Cloud",role:"large smoke cloud"},
+ {id:"7382243964",name:"Core Flame Streak",role:"fast flame trail"}
 ];
 const DATA={
  Flame:{names:["Flame Rain","Inferno Pillar","Blazing Spear","Solar Detonation","Phoenix Break"],a:[255,91,28],b:[255,196,65],dark:[65,18,8]},
@@ -22,9 +29,9 @@ function renderLibrary(){
  $("libraryItems").querySelectorAll("[data-texture]").forEach(b=>b.addEventListener("click",()=>{selectedTexture=b.dataset.texture;$("customTexture").value="";renderLibrary();}));
 }
 function cleanLua(s){return s.replace(/[\r\n\\"]/g," ").replace(/\s+/g," ").trim().slice(0,100);}
-function makeModule(concept,element,profile,count,texture,grid,fps){
+function makeModule(concept,element,profile,count,texture,grid,fps,worldScale){
  const d=DATA[element],types=["Rain","Pillar","Spear","Nova","Phoenix"],cd=[7,10,8,14,18],rad=[15,12,10,22,26],hei=[24,34,16,12,30];
- const skills=d.names.slice(0,count).map((n,i)=>'  ["Skill'+(i+1)+'"]={Name="'+n+'",Type="'+types[i]+'",Cooldown='+cd[i]+',Radius='+rad[i]+',Height='+hei[i]+'},').join("\n");
+ const skills=d.names.slice(0,count).map((n,i)=>'  ["Skill'+(i+1)+'"]={Name="'+n+'",Type="'+types[i]+'",Cooldown='+cd[i]+',Radius='+rad[i]+'*'+worldScale+',Height='+hei[i]+'*'+worldScale+'},').join("\n");
  const scale=profile==="Optimized"?"0.6":profile==="High"?"1.35":"1";
  const lines=[
 '-- AQUIL / AETHERFORGE | '+element.toUpperCase()+' SPRITE FLIPBOOK + 3D VFX',
@@ -105,9 +112,14 @@ skills,
 ' local anchor,att=root(folder,pos);local scale=CONFIG.ParticleScale',
 ' local smoke=particle(att,"Smoke_Flipbook",CONFIG.Textures.Smoke,NumberSequence.new({NumberSequenceKeypoint.new(0,3),NumberSequenceKeypoint.new(1,10)}),NumberRange.new(1.2,2),NumberRange.new(3,7),25)',
 ' local impact=particle(att,"Impact_Flipbook",CONFIG.Textures.Impact,NumberSequence.new({NumberSequenceKeypoint.new(0,1),NumberSequenceKeypoint.new(.5,8),NumberSequenceKeypoint.new(1,14)}),NumberRange.new(.35,.7),NumberRange.new(0,2),15)',
-' local sparks=particle(att,"Spark_Flipbook",CONFIG.Textures.Sparks,NumberSequence.new({NumberSequenceKeypoint.new(0,.25),NumberSequenceKeypoint.new(1,1.3)}),NumberRange.new(.35,.8),NumberRange.new(10,24),45)',
+' local sparks=particle(att,"Spark_Flipbook",CONFIG.SpriteLibrary.Sparks,NumberSequence.new({NumberSequenceKeypoint.new(0,.25),NumberSequenceKeypoint.new(1,1.3)}),NumberRange.new(.35,.8),NumberRange.new(10,24),45)',
+' local wisps=particle(att,"AnimeFlameWisps",CONFIG.SpriteLibrary.Flame,NumberSequence.new({NumberSequenceKeypoint.new(0,2),NumberSequenceKeypoint.new(1,5)}),NumberRange.new(.5,.8),NumberRange.new(10,20),15)',
+' local spiral=particle(att,"SpiralEmbers",CONFIG.SpriteLibrary.Spiral,NumberSequence.new({NumberSequenceKeypoint.new(0,.5),NumberSequenceKeypoint.new(1,2.5)}),NumberRange.new(.6,.6),NumberRange.new(5,15),30)',
+' local flameRings=particle(att,"FlameRings",CONFIG.SpriteLibrary.Rings,NumberSequence.new({NumberSequenceKeypoint.new(0,1),NumberSequenceKeypoint.new(1,6)}),NumberRange.new(.3,.3),NumberRange.new(0,0),0)',
+' local coreBeam=particle(att,"CoreBeam",CONFIG.SpriteLibrary.Core,NumberSequence.new({NumberSequenceKeypoint.new(0,.5),NumberSequenceKeypoint.new(1,3)}),NumberRange.new(.4,.4),NumberRange.new(20,30),5)',
+' wisps:Emit(math.floor(18*scale));spiral:Emit(math.floor(16*scale));flameRings:Emit(math.floor(6*scale));coreBeam:Emit(math.floor(12*scale))',
 ' impact:Emit(math.floor((skill.Type=="Nova" and 28 or 16)*scale));sparks:Emit(math.floor((skill.Type=="Pillar" and 36 or 24)*scale));smoke:Emit(math.floor(10*scale))',
-' Debris:AddItem(smoke,2.5);Debris:AddItem(impact,1.5);Debris:AddItem(sparks,1.5)',
+' Debris:AddItem(smoke,2.5);Debris:AddItem(impact,1.5);Debris:AddItem(sparks,1.5);Debris:AddItem(wisps,1.5);Debris:AddItem(spiral,1.5);Debris:AddItem(flameRings,1);Debris:AddItem(coreBeam,1.2)',
 ' if skill.Type=="Rain"then ring(folder,pos,skill.Radius,CONFIG.Primary);for i=1,8 do local a=math.pi*2*i/8;local off=Vector3.new(math.cos(a)*skill.Radius*.65,skill.Height,math.sin(a)*skill.Radius*.65);local m=makePart(folder,"3D_Falling_Meteor",Vector3.new(1.8,4.5,1.8),CFrame.new(pos+off),CONFIG.Primary,Enum.Material.Neon,.03,Enum.PartType.Ball);tween(m,.58,{CFrame=CFrame.new(pos+Vector3.new(off.X*.3,1,off.Z*.3)),Size=Vector3.one*.15,Transparency=1},Enum.EasingStyle.Quint);Debris:AddItem(m,.7)end',
 ' elseif skill.Type=="Pillar"then pillar(folder,pos,skill.Height,skill.Radius*.32)',
 ' elseif skill.Type=="Spear"then spear(folder,pos+Vector3.new(0,4,0),target or pos+Vector3.new(0,0,-skill.Radius*2),skill.Radius*.16)',
@@ -140,7 +152,7 @@ $("generate").addEventListener("click",()=>{
  const concept=cleanLua($("concept").value);if(!concept){notify("INSERT A PROMPT FIRST");return;}
  const custom=$("customTexture").value.trim();if(custom&&!/^rbxassetid:\/\/\d+$/.test(custom)){notify("INVALID TEXTURE ID");return;}
  const texture=custom?custom.replace("rbxassetid://",""):selectedTexture;
- output=makeModule(concept,"Flame","Cinematic",5,texture,$("flipGrid").value,$("flipFps").value);
+ output=makeModule(concept,$("elementSelect").value,$("qualitySelect").value,Number($("skillCount").value),texture,$("flipGrid").value,$("flipFps").value,Number($("worldScale").value));
  $("copy").disabled=false;$("preview").classList.add("active");emitEnabled=true;notify("MODULESCRIPT GENERATED · FLIPBOOK + 3D VFX");
 });
 $("copy").addEventListener("click",async()=>{if(!output)return;try{await navigator.clipboard.writeText(output);notify("LUAU CODE COPIED");}catch{const a=document.createElement("textarea");a.value=output;document.body.appendChild(a);a.select();document.execCommand("copy");a.remove();notify("CODE COPIED");}});
