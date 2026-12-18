@@ -93,14 +93,8 @@ const SINGLE_SKILL_SCHEMA = {
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "access-control-allow-origin": "*", "access-control-allow-methods": "GET, POST, OPTIONS", "access-control-allow-headers": "Content-Type" },
   });
-}
-function safeEqual(a, b) {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i=0;i<a.length;i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
 }
 function oneOf(value, values) {
   return typeof value === "string" && values.includes(value);
@@ -267,13 +261,14 @@ async function generate(env, body) {
 }
 async function rateAllowed(env, ip) {
   if (!env.JOBS) return false;
-  const stub = env.JOBS.get(env.JOBS.idFromName("rate:" + ip));
-  const response = await stub.fetch("https://aetherforge-jobs/rate", { method: "POST" });
-  if (!response.ok) return false;
-  const data = await response.json();
-  return data.allowed === true;
+  const ipStub = env.JOBS.get(env.JOBS.idFromName("rate:" + ip));
+  const ipResponse = await ipStub.fetch("https://aetherforge-jobs/rate", { method: "POST" });
+  if (!ipResponse.ok || (await ipResponse.json()).allowed !== true) return false;
+  const globalStub = env.JOBS.get(env.JOBS.idFromName("global:daily"));
+  const globalResponse = await globalStub.fetch("https://aetherforge-jobs/global", { method: "POST" });
+  if (!globalResponse.ok || (await globalResponse.json()).allowed !== true) return false;
+  return true;
 }
-
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -282,11 +277,8 @@ export default {
         High:env.AI_MODEL_HIGH||MODEL_HIGH,Ultra:env.AI_MODEL_ULTRA||MODEL_ULTRA,Extreme:env.AI_MODEL_EXTREME||MODEL_EXTREME
       },supportedElements:ELEMENTS.length,aiBinding:Boolean(env.AI)});
     }
-    if (request.method==="OPTIONS") return new Response(null,{status:204});
+    if (request.method==="OPTIONS") return new Response(null,{status:204,headers:{"access-control-allow-origin":"*","access-control-allow-methods":"GET, POST, OPTIONS","access-control-allow-headers":"Content-Type"}});
     if (request.method!=="POST" || url.pathname!=="/generate-skill") return json({error:"Not found"},404);
-    const auth = request.headers.get("Authorization")||"";
-    const supplied = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
-    if (!env.AETHERFORGE_SECRET || !supplied || !safeEqual(supplied,env.AETHERFORGE_SECRET)) return json({error:"Unauthorized"},401);
     const len = Number(request.headers.get("Content-Length")||0);
     if (len>MAX_BODY_BYTES) return json({error:"Request body too large"},413);
     const ip = request.headers.get("CF-Connecting-IP")||"unknown";
@@ -310,7 +302,13 @@ export default {
       const result=await generate(env,requestBody);
       return json(result);
     } catch (error) {
-      return json({error:"Workers AI generation failed; Roblox will use its local procedural fallback",detail:String(error).slice(0,500),provider:"Cloudflare Workers AI"},502);
+      const detail = String(error).slice(0, 500);
+      const quotaExhausted = /used up your daily free allocation|daily free allocation|neurons/i.test(detail);
+      return json({
+        error: quotaExhausted ? "Workers AI daily free quota exhausted" : "Workers AI generation failed; no local fallback is enabled",
+        detail,
+        provider: "Cloudflare Workers AI"
+      }, quotaExhausted ? 429 : 502);
     }
   }
 };
