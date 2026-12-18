@@ -50,3 +50,11 @@ Roblox ViewportFrame does not natively render ParticleEmitter instances. A previ
 - Built-in `rbxasset://` paths are now displayed without incorrectly prefixing `rbxassetid://` in the texture preview card.
 - Workers AI uses the free Cloudflare AI binding and `@cf/zai-org/glm-4.7-flash`; no Gemini key or AI Gateway is required. The UI now calls this Workers AI rather than claiming an AI Gateway connection.
 - The Worker was deployed successfully. Roblox Studio's live HTTP request to the Worker timed out during this test, so end-to-end Roblox generation is not yet verified in this Rustudio session.
+
+
+## Prompt-based Auto effect routing
+- The Roblox UI now defaults to `Auto`. In this mode, the Cloudflare Worker infers the effect architecture from the user's prompt before asking the model to design layers.
+- Supported automatic routes include Beam, Crater, Fireball, Shockwave, Flame Rain, Aura, Slash, Explosion, Meteor and Magic Circle, with English and Turkish keyword aliases.
+- Selecting a named effect type remains a manual override. A generated result does not change the selector away from Auto, so the next prompt is automatically classified again.
+- The full manual type selector now includes all ten effect architectures.
+- The Worker deployment includes the classifier and the Roblox client/server scripts compile in Rustudio. Live AI requests from the Rustudio play session timed out during this pass; end-to-end generation is not yet confirmed.
