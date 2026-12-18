@@ -1,0 +1,189 @@
+import { VFXJobs } from "../worker.js";
+export { VFXJobs };
+
+function safeEqual(a, b) {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i=0;i<a.length;i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+function oneOf(value, values) {
+  return typeof value === "string" && values.includes(value as T);
+}
+function clamp(value, min, max, fallback) {
+  const n = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(n) ? Math.max(min, Math.min(max,n)) : fallback;
+}
+function cleanText(value, fallback, max) {
+  if (typeof value !== "string") return fallback;
+  const s = value.replace(/[\u0000-\u001f<>]/g,"").trim().slice(0,max);
+  return s || fallback;
+}
+function hash(text) {
+  let h = 2166136261;
+  for (let i=0;i<text.length;i++) h = Math.imul(h ^ text.charCodeAt(i),16777619);
+  return h >>> 0;
+}
+function seeded(seed, offset, min, max) {
+  let x = (seed + Math.imul(offset + 1,0x9e3779b1)) >>> 0;
+  x ^= x >>> 16; x = Math.imul(x,0x7feb352d); x ^= x >>> 15; x = Math.imul(x,0x846ca68b); x ^= x >>> 16;
+  return min + ((x >>> 0) / 4294967295) * (max-min);
+}
+function fallbackTexture(element, kind, index) {
+  if (kind === "Beam") return index % 2 ? "BeamAlt" : "Beam";
+  if (kind === "Trail") return index % 2 ? "Spark" : "BeamAlt";
+  if (kind === "NeonRing" || kind === "CoreFlash") return "Impact";
+  if (["FIRE","MAGMA","PHOENIX","DRAGON"].includes(element)) return index % 3 ? "Spark" : "Inferno";
+  if (["ICE","FROST","CRYSTAL"].includes(element)) return index % 2 ? "BeamAlt" : "Impact";
+  if (["WATER","NATURE","POISON"].includes(element)) return index % 2 ? "Smoke" : "Spark";
+  if (["VOID","SHADOW","CURSE","COSMIC"].includes(element)) return index % 2 ? "BeamAlt" : "Smoke";
+  return index % 2 ? "Spark" : "Impact";
+}
+function repairLayer(raw, element, quality, prompt, slot, index) {
+  const seed = hash(element + "|" + quality + "|" + prompt + "|" + slot + "|" + index);
+  const v = raw && typeof raw === "object" ? raw : {};
+  const kind = oneOf(v.kind,KINDS) ? v.kind : KINDS[seed % KINDS.length];
+  const textureKey = oneOf(v.textureKey,TEXTURES) && v.textureKey !== "BaseplateStud" ? v.textureKey : fallbackTexture(element,kind,index);
+  const q = quality === "High" ? 0.88 : quality === "Extreme" ? 1.28 : 1;
+  return {
+    name: cleanText(v.name,element + " " + slot + " Detail " + index,64),
+    kind, textureKey,
+    lightEmission: clamp(v.lightEmission,0,1,seeded(seed,1,0.65,1)),
+    lightInfluence: clamp(v.lightInfluence,0,1,seeded(seed,2,0,0.25)),
+    brightness: clamp(v.brightness,0.1,8,seeded(seed,3,2.5,7.5)),
+    zOffset: clamp(v.zOffset,-10,10,seeded(seed,4,-1.5,1.5)),
+    emitCount: Math.max(1,Math.round(clamp(v.emitCount,1,100,seeded(seed,5,5,28)))),
+    lifetime: clamp(v.lifetime,0.05,10,seeded(seed,6,0.25,1.25)),
+    speed: clamp(v.speed,0,100,seeded(seed,7,(kind==="CoreFlash"||kind==="NeonRing")?0:4,(kind==="CoreFlash"||kind==="NeonRing")?0:42)),
+    sizeStart: clamp(v.sizeStart,0,50,seeded(seed,8,1,9)*q),
+    sizeEnd: clamp(v.sizeEnd,0,50,seeded(seed,9,0.05,2.5)*q),
+    rate: clamp(v.rate,0,1000,0),
+  };
+}
+function extractObject(result) {
+  if (result && typeof result === "object") {
+    const r = result;
+    if (r.response && typeof r.response === "object") return r.response;
+    if (typeof r.response === "string") return JSON.parse(r.response.replace(/^\s*```(?:json)?\s*/i,"").replace(/\s*```\s*$/,""));
+    const choices = r.choices;
+    if (Array.isArray(choices) && choices[0] && typeof choices[0] === "object") {
+      const msg = choices[0].message;
+      if (typeof msg?.content === "string") return JSON.parse(msg.content.replace(/^\s*```(?:json)?\s*/i,"").replace(/\s*```\s*$/,""));
+    }
+    if (r.skills) return r;
+  }
+  if (typeof result === "string") return JSON.parse(result);
+  throw new Error("Workers AI returned no JSON object");
+}
+function normalizeModel(raw, element, quality, prompt) {
+  if (!raw || typeof raw !== "object") throw new Error("AI response is not an object");
+  const root = raw;
+  if (!Array.isArray(root.skills) || root.skills.length !== 6) throw new Error("AI must return six skills");
+  const incoming = root.skills;
+  const usedNames = new Set();
+  const normalized = [];
+  for (const slot of SLOTS) {
+    const item = incoming.find(x => x && typeof x === "object" && x.slot === slot);
+    if (!item) throw new Error("AI omitted skill slot " + slot);
+    if (!Array.isArray(item.layers) || item.layers.length !== 10) throw new Error("AI skill " + slot + " must contain ten original layers");
+    const baseName = cleanText(item.name,element + " " + slot + " Technique",48);
+    const name = usedNames.has(baseName.toLowerCase()) ? baseName + " " + slot : baseName;
+    usedNames.add(name.toLowerCase());
+    const layers = item.layers.map((layer,index)=>repairLayer(layer,element,quality,prompt,slot,index+1));
+    const signature = layers.map(l=>l.kind+":"+l.textureKey+":"+Math.round(l.emitCount/3)).join("|");
+    if (normalized.some(s=>s.signature===signature)) throw new Error("AI returned duplicate VFX structures; retry for a distinct skill set");
+    normalized.push({
+      slot, name, signature,
+      effectType: cleanText(item.effectType,"Original "+element+" Form",40),
+      damage: clamp(item.damage,0,500,20),
+      cooldown: clamp(item.cooldown,0.25,120,5),
+      primaryColor: typeof item.primaryColor==="string" && /^#[0-9a-fA-F]{6}$/.test(item.primaryColor) ? item.primaryColor : "#FFFFFF",
+      secondaryColor: typeof item.secondaryColor==="string" && /^#[0-9a-fA-F]{6}$/.test(item.secondaryColor) ? item.secondaryColor : "#B9C7FF",
+      layers,
+    });
+  }
+  return {element,style:"Anime Stylized",quality,skills:normalized.map(({signature,...skill})=>skill)};
+}
+function systemPrompt(body) {
+  return [
+    "You are the principal VFX technical artist and procedural spell designer for AetherForge Magic Lab.",
+    "Design original Roblox VFX from the user's brief. This is not a library lookup and not a template recolor task.",
+    "Return one JSON object only, matching the supplied JSON Schema. No markdown.",
+    "Generate exactly six independently designed skills in slot order Z, X, C, V, B, M2. Each must have exactly ten original visual layers.",
+    "Every skill must have a different silhouette, motion language, spatial layout, timing rhythm, and layer composition. Do not reuse the same layer sequence, counts, or effectType. Do not merely recolor another skill.",
+    "Think through each skill as a designed visual event: anticipation, main shape, directional motion, secondary motion, energy contour, fragments, atmosphere, impact, residual particles, final accent. Choose and arrange those roles differently per skill; these are design considerations, not fixed layer presets.",
+    "VFX ONLY. No sounds, animations, UI, combat code, damage scripts, or mesh models. Use only ParticleEmitter, Beam, Trail, NeonRing, CoreFlash.",
+    "Use only verified texture keys: Smoke, Impact, Spark, Beam, BeamAlt, Inferno, BaseplateStud. Never output raw asset IDs. Do not use BaseplateStud as a particle sprite.",
+    "Every layer must define all fields. emitCount must be an integer >= 1. Keep numeric values within the schema ranges.",
+    "Keep the art direction Anime Stylized: sharp readable silhouettes, layered glow, crisp high-contrast cores, controlled particles, intentional negative space, cohesive elemental palette.",
+    "The selected element is "+body.element+". Its identity must be unmistakable in physics and shapes, not just color.",
+    "All supported elements: "+ELEMENTS.join(", ")+".",
+    "Quality "+body.quality+": "+(body.quality==="High"?"clean efficient composition, moderate particle density":body.quality==="Ultra"?"dense multi-pass composition, refined motion and strong silhouettes":"extreme detail, carefully layered micro-particles, multiple spatial planes, premium anime impact design")+".",
+    "Slot intent is loose guidance only: Z quick signature technique, X directional technique, C field/control, V defensive/spatial, B large construct, M2 ultimate. Invent a different visual concept for each slot.",
+    "Element: "+body.element+". Quality: "+body.quality+". User brief: "+(body.prompt||"Invent a coherent six-skill moveset for this element."),
+  ].join("\n");
+}
+async function generate(env, body) {
+  if (!env.AI) throw new Error("Workers AI binding is not configured");
+  const model = body.quality==="High" ? (env.AI_MODEL_HIGH||MODEL_HIGH) :
+    body.quality==="Extreme" ? (env.AI_MODEL_EXTREME||MODEL_EXTREME) : (env.AI_MODEL_ULTRA||MODEL_ULTRA);
+  const result = await env.AI.run(model,{
+    messages:[
+      {role:"system",content:systemPrompt(body)},
+      {role:"user",content:"Create the six original VFX skills now. Make every skill structurally unique. Return only schema-valid JSON."}
+    ],
+    response_format: RESPONSE_FORMAT,
+    max_tokens: body.quality==="Extreme" ? 8192 : body.quality==="Ultra" ? 7000 : 5200,
+    temperature: 0.92,
+  });
+  return normalizeModel(extractObject(result),body.element,body.quality,body.prompt||"");
+}
+async function rateAllowed(env, ip) {
+  if (!env.JOBS) return false;
+  const stub = env.JOBS.get(env.JOBS.idFromName("rate:" + ip));
+  const response = await stub.fetch("https://aetherforge-jobs/rate", { method: "POST" });
+  if (!response.ok) return false;
+  const data = await response.json();
+  return data.allowed === true;
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (request.method==="GET" && url.pathname==="/health") {
+      return json({status:"ok",service:"AetherForge Magic Lab",provider:"Cloudflare Workers AI",configured:Boolean(env.AI),models:{
+        High:env.AI_MODEL_HIGH||MODEL_HIGH,Ultra:env.AI_MODEL_ULTRA||MODEL_ULTRA,Extreme:env.AI_MODEL_EXTREME||MODEL_EXTREME
+      },supportedElements:ELEMENTS.length,aiBinding:Boolean(env.AI)});
+    }
+    if (request.method==="OPTIONS") return new Response(null,{status:204});
+    if (request.method!=="POST" || url.pathname!=="/generate-skill") return json({error:"Not found"},404);
+    const auth = request.headers.get("Authorization")||"";
+    const supplied = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+    if (!env.AETHERFORGE_SECRET || !supplied || !safeEqual(supplied,env.AETHERFORGE_SECRET)) return json({error:"Unauthorized"},401);
+    const len = Number(request.headers.get("Content-Length")||0);
+    if (len>MAX_BODY_BYTES) return json({error:"Request body too large"},413);
+    const ip = request.headers.get("CF-Connecting-IP")||"unknown";
+    try { if (!await rateAllowed(env,ip)) return json({error:"Rate limit exceeded"},429); }
+    catch { return json({error:"Rate limiter unavailable"},503); }
+    let raw;
+    try { raw=await request.text(); } catch { return json({error:"Could not read request"},400); }
+    if (new TextEncoder().encode(raw).byteLength>MAX_BODY_BYTES) return json({error:"Request body too large"},413);
+    let input;
+    try { input=JSON.parse(raw); } catch { return json({error:"Invalid JSON"},400); }
+    if (!input || typeof input!=="object") return json({error:"Expected JSON object"},400);
+    const body=input;
+    if (!oneOf(body.element,ELEMENTS)) return json({error:"Invalid element",allowed:ELEMENTS},400);
+    if (!oneOf(body.quality,QUALITIES)) return json({error:"Invalid quality",allowed:QUALITIES},400);
+    if (body.prompt!==undefined && (typeof body.prompt!=="string" || body.prompt.length>1200)) return json({error:"prompt must be a string up to 1200 characters"},400);
+    const requestBody = {
+      element:body.element, quality:body.quality,
+      prompt:typeof body.prompt==="string" ? body.prompt.replace(/[\u0000-\u001f]/g," ").trim() : undefined,
+    };
+    try {
+      const result=await generate(env,requestBody);
+      return json(result);
+    } catch (error) {
+      return json({error:"Workers AI generation failed; Roblox will use its local procedural fallback",detail:String(error).slice(0,500),provider:"Cloudflare Workers AI"},502);
+    }
+  }
+};
