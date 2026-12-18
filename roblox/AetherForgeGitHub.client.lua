@@ -12,13 +12,13 @@ local generateAI = bridge:WaitForChild("GenerateVFX", 30)
 local fetchManifest = bridge:WaitForChild("FetchManifest", 30)
 if not generateAI or not fetchManifest then warn("[AetherForge] Remotes missing"); return end
 
-local TYPES = {"Beam","Crater","Fireball","Shockwave","Flame Rain","Aura"}
+local TYPES = {"Auto","Beam","Crater","Fireball","Shockwave","Flame Rain","Aura","Slash","Explosion","Meteor","Magic Circle"}
 local COLORS = {
  Beam=Color3.fromRGB(45,145,245), Crater=Color3.fromRGB(235,125,55),
  Fireball=Color3.fromRGB(245,85,35), Shockwave=Color3.fromRGB(55,165,245),
  ["Flame Rain"]=Color3.fromRGB(245,105,35), Aura=Color3.fromRGB(145,95,235)
 }
-local selectedType, currentSpec, currentPrompt = "Fireball", nil, ""
+local selectedType, currentSpec, currentPrompt = "Auto", nil, ""
 local historyEntries = {}
 local conversationHistory = {}
 local selectedStyle="Anime Sprite"
@@ -60,9 +60,9 @@ local function message(text,isAI)
  return bubble
 end
 message("Hi! Describe a Roblox VFX. I will create a design, show it in the 3D viewport and prepare a complete ModuleScript.",true)
-local typeLabel=make("TextLabel",{BackgroundTransparency=1,Position=UDim2.new(0,12,1,-205),Size=UDim2.new(1,-24,0,18),Text="EFFECT TYPE",Font=Enum.Font.GothamBold,TextSize=10,TextColor3=Color3.fromRGB(105,120,145),TextXAlignment=Enum.TextXAlignment.Left},left)
-local typeHolder=make("Frame",{BackgroundTransparency=1,Position=UDim2.new(0,10,1,-183),Size=UDim2.new(1,-20,0,36)},left)
-make("UIGridLayout",{CellSize=UDim2.new(1/3,-5,0,16),CellPadding=UDim2.fromOffset(5,4)},typeHolder)
+local typeLabel=make("TextLabel",{BackgroundTransparency=1,Position=UDim2.new(0,12,1,-225),Size=UDim2.new(1,-24,0,18),Text="EFFECT TYPE  •  AUTO DETECTS FROM PROMPT",Font=Enum.Font.GothamBold,TextSize=10,TextColor3=Color3.fromRGB(105,120,145),TextXAlignment=Enum.TextXAlignment.Left},left)
+local typeHolder=make("Frame",{BackgroundTransparency=1,Position=UDim2.new(0,10,1,-203),Size=UDim2.new(1,-20,0,56)},left)
+make("UIGridLayout",{CellSize=UDim2.new(1/3,-5,0,14),CellPadding=UDim2.fromOffset(5,3)},typeHolder)
 local typeButtons={}
 local function setType(t)
  selectedType=t
@@ -364,14 +364,14 @@ local function runAI(mode)
  table.insert(historyEntries,{prompt=text,kind=selectedType,mode=mode,at=os.date("%H:%M:%S")}); while #historyEntries>40 do table.remove(historyEntries,1) end; refreshHistory()
  local query=text
  if mode=="improve" then query="Improve this effect while preserving its concept. Original prompt: "..text end
- status.Text="AETHERFORGE AGENT • PLANNING LAYERS AND TEXTURES..."
+ status.Text=(selectedType=="Auto" and "AETHERFORGE AGENT • DETECTING EFFECT TYPE FROM PROMPT..." or "AETHERFORGE AGENT • BUILDING "..string.upper(selectedType).." LAYERS...")
  local options={style=selectedStyle,quality=selectedQuality,textureMode=textureMode,modelPreference=modelPreference,previousSpec=mode=="improve" and currentSpec or nil,conversation=conversationHistory}
  local ok,result=pcall(function() return generateAI:InvokeServer(query,selectedType,mode,options) end)
  local spec=nil
  if ok and type(result)=="table" and result.ok==true and type(result.spec)=="table" then
-  spec=result.spec; selectedType=spec.effectType or selectedType; currentSpec=spec
+  spec=result.spec; selectedType=spec.effectType or selectedType; currentSpec=spec; setType(selectedType)
   status.Text="AETHERFORGE AGENT • "..selectedStyle.." • "..selectedQuality.." • "..tostring(#(spec.layers or {})).." LAYERS"
-  message("Created "..selectedType.." • "..selectedStyle.." • "..selectedQuality..". Layers: "..table.concat(spec.visualLayers or {},", ")..". "..tostring(spec.designNotes or ""),true)
+  message("Prompt analysis selected: "..selectedType..". Created "..selectedType.." • "..selectedStyle.." • "..selectedQuality..". Layers: "..table.concat(spec.visualLayers or {},", ")..". "..tostring(spec.designNotes or ""),true)
  else
   local reason=type(result)=="table" and result.error or tostring(result)
   status.Text="WORKERS AI ERROR: "..tostring(reason).." • LOCAL PREVIEW"
