@@ -8,18 +8,16 @@ local Bridge = {}
 Bridge.__index = Bridge
 
 local ENDPOINT = "https://aetherforge-ai.oraa.workers.dev/generate-skill"
-local REQUEST_TIMEOUT = 12
+local REQUEST_TIMEOUT = 25
 local PLAYER_COOLDOWN = 5
 local MAX_PROMPT_LENGTH = 1200
 
 local ELEMENTS = {
-    EARTH = true,
-    FIRE = true,
-    ICE = true,
-    LIGHTNING = true,
-    VOID = true,
-    WATER = true,
-    WIND = true,
+    FIRE = true, ICE = true, LIGHTNING = true, WATER = true, WIND = true, EARTH = true, VOID = true,
+    SOLAR = true, LUNAR = true, PLASMA = true, SHADOW = true, LIGHT = true, CRYSTAL = true, MAGMA = true,
+    NATURE = true, BLOOD = true, GRAVITY = true, TIME = true, SPACE = true, SOUND = true, POISON = true,
+    METAL = true, SAND = true, STORM = true, SPIRIT = true, ARCANE = true, ASTRAL = true, DRAGON = true,
+    PHOENIX = true, FROST = true, CURSE = true, COSMIC = true,
 }
 
 local QUALITIES = {
