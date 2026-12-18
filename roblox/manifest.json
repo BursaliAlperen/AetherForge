@@ -1,6 +1,6 @@
 {
   "schema": "aetherforge.roblox.v1",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "AetherForge Roblox runtime manifest. Data only; no remote code execution.",
   "textureCategories": [
     {
@@ -994,7 +994,7 @@
     "provider": "cloudflare-workers-ai",
     "configured": true,
     "endpoint": "https://aetherforge-ai.oraa.workers.dev/v1/generate",
-    "model": "@cf/meta/llama-3.1-8b-instruct",
+    "model": "@cf/google/gemma-4-26b-a4b-it",
     "note": "No Gemini key. Uses Cloudflare Workers AI binding."
   },
   "assetPolicy": "Public reference IDs are candidates, not independently verified for this experience. Roblox built-in rbxasset paths are engine-provided. Verify third-party ownership, permissions, moderation and renderability before marking verified."
