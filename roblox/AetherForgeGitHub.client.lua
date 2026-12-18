@@ -3,6 +3,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local ViewportEmitter = require(ReplicatedStorage:WaitForChild("ViewportEmitter", 15))
 local player = Players.LocalPlayer
 local bridge = ReplicatedStorage:WaitForChild("AetherForge", 30)
 if not bridge then warn("[AetherForge] Server bridge missing"); return end
@@ -138,6 +139,9 @@ local previewEmitters={}
 local previewScale=1
 local emitView=false
 local function clearWorld()
+ for _,entry in ipairs(previewEmitters) do
+  if entry.view then pcall(function() entry.view:Destroy() end) end
+ end
  for _,v in ipairs(world:GetChildren()) do v:Destroy() end
  table.clear(previewEmitters)
 end
@@ -181,8 +185,19 @@ local function render(kind,spec)
    emitter.Color=ColorSequence.new(color,Color3.new(1,.78,.4))
    emitter.ZOffset=math.clamp(tonumber(layer.offsetZ) or 0,-10,10)
    emitter.Parent=attachment
-   table.insert(previewEmitters,{emitter=emitter,count=math.clamp(math.floor(tonumber(layer.emitCount) or 25),0,160),rate=math.clamp(tonumber(layer.rate) or 0,0,80)})
-   if not emitView then emitter:Emit(math.clamp(math.floor(tonumber(layer.emitCount) or 25),0,160)) end
+   local viewEmitter=nil
+   if ViewportEmitter then
+    local okView,resultView=pcall(function() return ViewportEmitter.fromParticleEmitter(emitter,anchor,camera) end)
+    if okView then viewEmitter=resultView end
+   end
+   local count=math.clamp(math.floor(tonumber(layer.emitCount) or 25),0,160)
+   local rate=math.clamp(tonumber(layer.rate) or 0,0,80)
+   table.insert(previewEmitters,{emitter=emitter,view=viewEmitter,count=count,rate=rate})
+   if viewEmitter then
+    if emitView and rate>0 then viewEmitter:Start() else viewEmitter:Emit(count) end
+   elseif not emitView then
+    emitter:Emit(count)
+   end
   end
  end
  local rgb=spec and spec.colorRGB or {255,105,35}
@@ -288,9 +303,14 @@ zoomOut.Activated:Connect(function() previewZoom=math.min(60,previewZoom+3); cam
 emitToggle.Activated:Connect(function()
  emitView=not emitView
  for _,entry in ipairs(previewEmitters) do
-  entry.emitter.Enabled=emitView
-  entry.emitter.Rate=emitView and entry.rate or 0
-  if not emitView then entry.emitter:Emit(entry.count) end
+  entry.emitter.Enabled=false
+  if entry.view then
+   if emitView and entry.rate>0 then entry.view:Start() else entry.view:Stop(); if not emitView then entry.view:Emit(entry.count) end end
+  else
+   entry.emitter.Enabled=emitView
+   entry.emitter.Rate=emitView and entry.rate or 0
+   if not emitView then entry.emitter:Emit(entry.count) end
+  end
  end
  emitToggle.Text=emitView and "EMIT VIEW: ON" or "EMIT VIEW: OFF"
 end)
