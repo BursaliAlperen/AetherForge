@@ -10,7 +10,7 @@ AetherForge is a Roblox in-experience **2D ParticleEmitter / flipbook VFX genera
 - Output is one self-contained ModuleScript. No RBXM downloads or separate asset packages.
 
 ## AI backend — no Gemini key
-The deployed Cloudflare Worker is `https://aetherforge-ai.oraa.workers.dev`. It uses the Cloudflare Workers AI binding (`env.AI`) with `@cf/meta/llama-3.1-8b-instruct`; no Gemini key or third-party provider key is required. Cloudflare's current free allocation is 10,000 Neurons/day; usage beyond the free allocation requires a paid plan. See [Cloudflare Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/).
+The deployed Cloudflare Worker is `https://aetherforge-ai.oraa.workers.dev`. It uses the Cloudflare Workers AI binding (`env.AI`) with `@cf/google/gemma-4-26b-a4b-it`; no Gemini key or third-party provider key is required. Cloudflare's current free allocation is 10,000 Neurons/day; usage beyond the free allocation requires a paid plan. See [Cloudflare Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/).
 
 The Worker returns a constrained particle specification, never executable code. The Roblox server validates the response and the client builds a trusted ModuleScript template from it.
 
@@ -24,10 +24,17 @@ Enable **Allow HTTP Requests** in Experience Settings > Security.
 Beam-style sprite stream, dust/crater burst, fireball sprite projectile, radial shockwave sprites, flame rain streaks, aura sprite field, slash, explosion, meteor and magic circle. They are visual presets built from 2D particles, not 3D geometry.
 
 ## UI
+White/light workspace, dark theme toggle, free-text AI chat, prompt history, cyclic style/quality/texture-category selectors (Anime Sprite, Stylized Anime, Cel-Shaded, Painterly, Arcane, Dark Fantasy, Minimal; Performance/High/Ultra/Cinematic; Auto Best or a texture family), Generate, Improve, zoom controls, Emit View toggle, a texture image card, and a ModuleScript source panel.
+
+## Texture catalog
+The manifest now contains 104 candidate entries: 93 third-party public-reference IDs plus 11 Roblox engine built-in particle texture paths. Third-party IDs are candidates, not verified permissions/availability. The model is restricted to this allowlist and receives the chosen texture family so it can select the best matching texture. The texture card shows the first selected texture asset separately from the live effect preview.
 White/light workspace by default, dark theme toggle, AI chat/history, Generate, Improve, zoom controls, Emit View toggle and a ModuleScript source panel.
 
+## Preview rendering
+Roblox ViewportFrame does not natively render ParticleEmitter instances. A preview-only MIT-licensed `ViewportEmitter` adapter renders sprite planes inside the viewport. It does not implement native flipbook animation; the separate texture card shows the selected texture, while exported gameplay ModuleScripts use native ParticleEmitter/flipbook support.
+
 ## Honest status
-- Cloudflare Worker deployed with Workers AI binding.
+- Cloudflare Worker deployed with Workers AI binding. Llama 3.1 was deprecated; the Worker was updated to Gemma 4.
 - Roblox server/client code committed and copied into the current Rustudio project.
 - A Rustudio Play launch attempt timed out; a fresh runtime validation is still required.
 - AI generation has not yet been verified end-to-end against a live inference request.
