@@ -1,40 +1,37 @@
-# AQUIL Sprite / Flipbook / Decal Library
+# AQUIL Sprite / Flipbook / Decal Texture Library
 
-The browser app includes a starter texture library backed by `web/sprite-library.json`. It is also stored in GitHub so the catalog can be expanded without changing the generator architecture.
+The generator catalog is published in `web/sprite-library.json`.
 
-## Starter entries
+**Verification warning:** IDs were supplied as project references. Availability, ownership, moderation status, permissions and actual sprite-sheet layouts have not been independently verified. Confirm each asset in Roblox Studio before release.
 
-These five IDs were supplied in the project's Flame VFX reference code. They are retained as user-provided texture references; this repository has not independently verified asset ownership, moderation status, public availability, or whether each image is a multi-frame sprite sheet.
+## Texture catalog
 
-| Texture | ID | Intended role |
-|---|---:|---|
-| Volcanic Smoke | `7435090396` | Smoke / ash |
-| Impact Burst | `104640407878363` | Impact / explosion |
-| Embers & Sparks | `7483882144` | Sparks / embers |
-| Energy Beam | `7382246703` | Beam / streak |
-| Rotating Inferno | `10418703650` | Spiral / flame |
+| Asset ID | Suggested role | Layout |
+|---|---|---|
+| 125642517214853 | Anime Flame Wisps | 4×4 (verify) |
+| 115360200531267 | Spiral Embers | 4×4 (verify) |
+| 7484042555 | Cinder Sparks | Static |
+| 8388159816 | Flame Rings | Static |
+| 7511840121 | Core Beam | Static |
+| 7435090396 | Volcanic Smoke | Static |
+| 104640407878363 | Impact Burst | Static |
+| 7483882144 | Embers and Sparks | Static |
+| 7382246703 | Energy Beam | Static |
+| 10418703650 | Rotating Inferno | Static |
+| 9922947813 | Smoke Mist Cloud | Static |
+| 7382243964 | Core Flame Streak | Static |
 
-## Flipbook settings emitted into the ModuleScript
+## Generator settings
 
-- `ParticleEmitter.FlipbookLayout`: None, Grid2x2, Grid4x4, Grid8x8, or Grid16x16.
-- `FlipbookFramerate`: configurable 1–60 FPS.
-- `FlipbookMode`: Loop.
-- `FlipbookStartRandom`: true.
+- Seven elements: Flame, Ice, Water, Electric, Wind, Shadow and Light.
+- 3, 4 or 5 skills in one ModuleScript.
+- Flipbook grid and frame-rate controls.
+- Select a catalog texture or enter a custom `rbxassetid://...` ID.
+- World VFX scale: 1×, 2×, 3× and 5×.
+- Cinematic, High and Optimized quality profiles.
 
-**Important:** a normal decal/texture is not automatically a sprite sheet. Keep layout at `None` for a single-frame image. Choose a grid only when the uploaded image actually contains evenly sized animation frames in that grid. For example, a 4×4 sprite sheet requires Grid4x4. Incorrect grid selection will slice a still image into unrelated tiles.
+## Roblox flipbook behavior
 
-## Add a texture
+The selected grid must match the uploaded sprite sheet. Choosing Grid4x4 does not turn a static decal into a 16-frame animation. ParticleEmitters and 3D Parts render in Roblox Studio / the experience; the website is a code generator, not a Roblox 3D renderer.
 
-1. Upload the sprite sheet or texture to Roblox and copy its asset ID.
-2. Open Sprite Library in AQUIL.
-3. Choose an existing reference or enter `rbxassetid://YOUR_ID`.
-4. Select the matching frame grid and FPS.
-5. Generate and copy the single ModuleScript.
-
-The generator does not download or package images. The output references the Roblox asset ID directly. Roblox asset permissions and experience ownership rules still apply.
-
-## Current limitations
-
-- The browser preview is a lightweight visual mockup, not a Roblox particle renderer.
-- The generated ModuleScript creates actual ParticleEmitters with flipbook properties and animated 3D Parts, Beams, rings, pillars, meteors, nova cores, and phoenix wings when run in Roblox.
-- The current library is a small starter catalog, not a large verified public asset marketplace.
+The output remains one copy-ready Luau ModuleScript. The JSON catalog is website metadata, not a separate Roblox runtime package.
