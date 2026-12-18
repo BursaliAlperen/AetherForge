@@ -3,7 +3,7 @@
 const TYPES=["Beam","Crater","Fireball","Shockwave","Flame Rain","Aura","Slash","Explosion","Meteor","Magic Circle"];
 const MODEL="@cf/meta/llama-3.1-8b-instruct";
 // Owner-supplied candidate Roblox texture IDs. These are NOT independently verified.
-const TEXTURES=["125642517214853","115360200531267","7484042555","8388159816","7511840121","7435090396","104640407878363","7483882144","7382246703","10418703650","9922947813","7382243964"];
+const TEXTURES=["122956168511311","91404256721359","135544709716268","80724499563611","115654001747694","102214134849541","114451541113844","93906237091593","121347945923026","106902266088592","82274412422032","119425110246147","99363675547833","78194659981971","112196636545174","82151694494876","128165684782000","112020728383038","114053913436657","5860841663","5857851812","5857851618","6711256324","5833235272","6772783963","5833323391","5857892330","5857892405","5857931724","5860841737","6772766862","6772766551","6749057157","6703369286","6772766413","6803084085","8983307836","14302399641","3845808160","79460302119709","12402851670","116676047771952","15813029399","82033827591449","917189380","1084969783","17062454806","16879962690","117696782406615","12104767407","14242056438","14197491097","125642517214853","115360200531267","7484042555","8388159816","7511840121","7435090396","104640407878363","7483882144","7382246703","10418703650","9922947813","7382243964"];
 const SYSTEM=`You are AetherForge, a senior anime VFX technical artist specializing ONLY in Roblox 2D ParticleEmitter and flipbook effects.
 Return JSON only. Never design visible 3D meshes, Parts, spheres, rocks, rings, beams, trails, or geometry. The only visible effect elements are 2D ParticleEmitter sprites attached to invisible Anchors/Attachments.
 Create a premium, layered effect, not a simple burst. Use 5 to 8 distinct emitter layers with different roles, timing, motion, size curves, transparency curves, spread, speed, drag, rotation, and emission behavior. Avoid repeating identical layers. Think anime VFX: sharp bright core sprites, soft glow sprites, streaks, sparks, smoke wisps, embers, rune/sigil sprites only if a texture exists. Never invent texture asset IDs. Choose only from this owner-supplied candidate list when a matching sprite makes sense: ["125642517214853","115360200531267","7484042555","8388159816","7511840121","7435090396","104640407878363","7483882144","7382246703","10418703650","9922947813","7382243964"]. These IDs are unverified candidates; otherwise set textureId to empty.
@@ -50,7 +50,11 @@ export default {
   const selectedType=TYPES.includes(input.selectedType)?input.selectedType:"Fireball";
   if(prompt.length<3||prompt.length>700)return json({ok:false,error:"Prompt must be 3–700 characters"},400);
   const mode=input.mode==="improve"?"improve":"generate";
-  const userPrompt=(mode==="improve"?"IMPROVE the current concept substantially. Add more unique layers, stronger visual hierarchy, varied timing and motion.\n":"Create a new effect.\n")+"Selected effect type: "+selectedType+"\nUser concept: "+prompt+"\nReturn 5–8 high-quality distinct 2D ParticleEmitter layers.";
+  const styles=["Anime Sprite","Stylized Anime","Cel-Shaded","Painterly","Arcane","Dark Fantasy","Minimal"];
+  const style=styles.includes(input.style)?input.style:"Anime Sprite";
+  const quality=["Performance","High","Ultra","Cinematic"].includes(input.quality)?input.quality:"Ultra";
+  const textureMode=input.textureMode==="Manual"?"Manual":"Auto Best";
+  const userPrompt=(mode==="improve"?"IMPROVE the current concept substantially. Add more unique layers, stronger visual hierarchy, varied timing and motion.\\n":"Create a new effect.\\n")+"Selected effect type: "+selectedType+"\\nVisual style: "+style+"\\nQuality target: "+quality+"\\nTexture selection: "+textureMode+" (choose best matching supplied candidate IDs per layer; do not use random mismatched textures).\\nUser concept: "+prompt+"\\nReturn 5–8 high-quality distinct 2D ParticleEmitter layers. Respect style in shape language, color, motion and texture choices.";
   let result;
   try{
    result=await env.AI.run(MODEL,{messages:[{role:"system",content:SYSTEM},{role:"user",content:userPrompt}],max_tokens:2600,temperature:.55,response_format:{type:"json_object"}});
@@ -60,6 +64,6 @@ export default {
   let spec;try{const clean=raw.replace(/^```(?:json)?/i,"").replace(/```$/,"").trim();spec=JSON.parse(clean)}catch{return json({ok:false,error:"AI returned invalid JSON",detail:raw.slice(0,500)},502)}
   const normalized=normalize(spec,selectedType);
   if(normalized.layers.length<3)return json({ok:false,error:"AI returned too few particle layers. Try Improve or a more detailed prompt."},502);
-  return json({ok:true,provider:"Cloudflare Workers AI",model:MODEL,mode,spec:normalized});
+  return json({ok:true,provider:"Cloudflare Workers AI",model:MODEL,mode,style,quality,textureMode,spec:normalized});
  }
 };
