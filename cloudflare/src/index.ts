@@ -5,6 +5,7 @@ export interface Env {
   AETHERFORGE_SECRET: string;
   // Optional BYOK slot for a future external provider. Workers AI binding does not need this.
   AI_API_KEY?: string;
+  AI_MODEL?: string;
 }
 
 type ElementName = "EARTH" | "FIRE" | "ICE" | "LIGHTNING" | "VOID" | "WATER" | "WIND";
