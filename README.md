@@ -58,3 +58,15 @@ Roblox ViewportFrame does not natively render ParticleEmitter instances. A previ
 - Selecting a named effect type remains a manual override. A generated result does not change the selector away from Auto, so the next prompt is automatically classified again.
 - The full manual type selector now includes all ten effect architectures.
 - The Worker deployment includes the classifier and the Roblox client/server scripts compile in Rustudio. Live AI requests from the Rustudio play session timed out during this pass; end-to-end generation is not yet confirmed.
+
+
+## Cloudflare + Roblox Magic Lab
+
+The authenticated AI generation endpoint and Roblox server bridge are documented in [docs/CLOUDFLARE-ROBLOX-MAGIC-LAB.md](docs/CLOUDFLARE-ROBLOX-MAGIC-LAB.md).
+
+- Worker source: [cloudflare/src/index.ts](cloudflare/src/index.ts)
+- Wrangler configuration: [cloudflare/wrangler.toml](cloudflare/wrangler.toml)
+- GitHub Actions deployment: [.github/workflows/deploy.yml](.github/workflows/deploy.yml)
+- Roblox server bridge: [roblox/CloudflareSkillBridge.lua](roblox/CloudflareSkillBridge.lua)
+
+The Worker uses the Cloudflare Workers AI binding. A separate AI_API_KEY is not required; AETHERFORGE_SECRET is the required bearer credential. The Worker validates and normalizes all six skill slots and ten layers per skill. Roblox resolves texture keys only through the existing TextureLibrary.Verified allowlist.
