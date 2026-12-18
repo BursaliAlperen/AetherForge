@@ -1,345 +1,241 @@
 -- ReplicatedStorage.AetherForge.Modules.LayerRecipes
--- PURE PROCEDURAL prompt-driven "Anime Stylized" VFX synthesizer.
--- Parses natural-language prompt modifiers (scale, tempo, archetype, multi-hit)
--- to dynamically compute layer counts, physics, RotSpeed, SpreadAngle, Drag,
--- Acceleration, Brightness, Size/Transparency curves, Neon geometry, Beam/Trail
--- counts, and timing delays. Zero static template presets. Pure ASCII Luau.
+-- Seeded procedural fallback synthesizer. No fixed VFX presets or copied layer stacks.
+-- The Cloudflare Workers AI result is the primary generator; this module is the offline fallback.
+-- Pure ASCII Luau.
 
 local ElementConfig = require(script.Parent.ElementConfig)
 local TextureLibrary = require(script.Parent.TextureLibrary)
 
 local LayerRecipes = {}
-
 LayerRecipes.STYLE = "Anime Stylized"
 
-local function promptHash(str)
-	local h = 0
-	for i = 1, #str do
-		h = (h * 31 + string.byte(str, i)) % 997
+local KIND_POOL = { "Emitter", "Beam", "Trail", "NeonRing", "CoreFlash" }
+local COLOR_MODES = { "PrimaryToAccent", "AccentToSecondary", "SecondaryToPrimary" }
+local PARTICLE_TEXTURES = { "Impact", "Spark", "Inferno", "Smoke" }
+
+local function hashString(text)
+	local h = 2166136261
+	for i = 1, #text do
+		h = bit32.bxor(h, string.byte(text, i))
+		h = (h * 16777619) % 4294967296
 	end
 	return h
 end
 
-local function hasAny(lowP, words)
-	for _, w in ipairs(words) do
-		if lowP:find(w, 1, true) then return true end
+local function random01(seed, salt)
+	local x = (seed + salt * 2654435761) % 4294967296
+	x = bit32.bxor(x, bit32.rshift(x, 16))
+	x = (x * 2246822519) % 4294967296
+	x = bit32.bxor(x, bit32.rshift(x, 13))
+	x = (x * 3266489917) % 4294967296
+	x = bit32.bxor(x, bit32.rshift(x, 16))
+	return (x % 100000) / 100000
+end
+
+local function range(seed, salt, minimum, maximum)
+	return minimum + random01(seed, salt) * (maximum - minimum)
+end
+
+local function hasAny(text, words)
+	for _, word in ipairs(words) do
+		if string.find(text, word, 1, true) then return true end
 	end
 	return false
 end
 
-local function parseModifiers(lowP)
-	local scaleMult = 1.0
-	if hasAny(lowP, { "massive", "huge", "giant", "mega", "colossal", "dev" }) then
-		scaleMult = 1.38
-	elseif hasAny(lowP, { "big", "large", "buyuk" }) then
-		scaleMult = 1.18
-	elseif hasAny(lowP, { "tiny", "small", "mini", "kucuk" }) then
-		scaleMult = 0.68
-	end
-
-	local isFast = hasAny(lowP, { "fast", "quick", "instant", "swift", "blitz", "hizli" })
-	local isSlow = hasAny(lowP, { "slow", "heavy", "linger", "yavas" })
-	local tempoMult = isFast and 0.62 or (isSlow and 1.55 or 1.0)
-	local speedMult = isFast and 1.48 or (isSlow and 0.68 or 1.0)
-
-	local hits = 1
-	if hasAny(lowP, { "triple", "three", "multi", "barrage", "uclu" }) then
-		hits = 3
-	elseif hasAny(lowP, { "double", "twin", "dual", "cift" }) then
-		hits = 2
-	end
-
+local function parsePrompt(text)
+	local low = string.lower(text)
+	local scale = hasAny(low, { "massive", "huge", "giant", "colossal", "devasa" }) and 1.42
+		or hasAny(low, { "large", "big", "buyuk" }) and 1.18
+		or hasAny(low, { "small", "tiny", "mini", "kucuk" }) and 0.72 or 1
+	local fast = hasAny(low, { "fast", "quick", "instant", "swift", "hizli" })
+	local slow = hasAny(low, { "slow", "heavy", "linger", "yavas" })
 	return {
-		scaleMult = scaleMult,
-		tempoMult = tempoMult,
-		speedMult = speedMult,
-		hits = hits,
-		isRain = hasAny(lowP, { "rain", "meteor", "sky", "fall", "yagmur" }),
-		isSlash = hasAny(lowP, { "slash", "beam", "wave", "cut", "cleave", "kilic" }),
-		isVortex = hasAny(lowP, { "vortex", "spiral", "tornado", "pull", "swirl", "girdap" }),
-		isAura = hasAny(lowP, { "aura", "orbit", "halo", "cloak", "ring" }),
-		isField = hasAny(lowP, { "field", "domain", "circle", "zone", "alan" }),
-		isBurst = hasAny(lowP, { "explosion", "burst", "shatter", "nova", "blast", "patlama" }),
-		isChain = hasAny(lowP, { "chain", "lightning", "arc", "bolt", "spark", "yildirim" }),
-		wantSmoke = hasAny(lowP, { "smoke", "ash", "duman", "ember", "fog", "heavy", "explosion", "massive" }),
+		scale = scale,
+		tempo = fast and 0.68 or (slow and 1.42 or 1),
+		speed = fast and 1.38 or (slow and 0.72 or 1),
+		rain = hasAny(low, { "rain", "meteor", "skyfall", "falling", "yagmur" }),
+		slash = hasAny(low, { "slash", "beam", "wave", "cut", "cleave", "kesik" }),
+		vortex = hasAny(low, { "vortex", "spiral", "tornado", "pull", "swirl", "girdap" }),
+		aura = hasAny(low, { "aura", "orbit", "halo", "cloak", "ring" }),
+		field = hasAny(low, { "field", "domain", "circle", "zone", "alan" }),
+		burst = hasAny(low, { "explosion", "burst", "shatter", "nova", "blast", "patlama" }),
+		smoke = hasAny(low, { "smoke", "ash", "fog", "duman", "mist" }),
+		chain = hasAny(low, { "chain", "lightning", "arc", "bolt", "spark", "zincir" }),
 	}
 end
 
-local function makeLayer(name, kind, texRole, opts)
-	opts = opts or {}
+local function elementMotion(element)
+	if element == "FIRE" or element == "MAGMA" or element == "PHOENIX" or element == "DRAGON" then
+		return Vector3.new(0, 9, 0), 1.18, 1.0
+	elseif element == "ICE" or element == "FROST" or element == "CRYSTAL" then
+		return Vector3.new(0, -1.5, 0), 0.82, 0.88
+	elseif element == "LIGHTNING" or element == "STORM" or element == "PLASMA" then
+		return Vector3.new(0, 3, 0), 1.42, 1.12
+	elseif element == "WATER" or element == "SOUND" or element == "WIND" then
+		return Vector3.new(0, 1.5, 0), 1.05, 1.22
+	elseif element == "EARTH" or element == "METAL" or element == "SAND" then
+		return Vector3.new(0, -9, 0), 0.92, 1.12
+	elseif element == "VOID" or element == "GRAVITY" or element == "SPACE" or element == "COSMIC" then
+		return Vector3.new(0, -4, 0), 1.16, 1.34
+	elseif element == "NATURE" or element == "POISON" or element == "BLOOD" then
+		return Vector3.new(0, 5, 0), 0.96, 1.06
+	end
+	return Vector3.new(0, 2, 0), 1, 1
+end
+
+local function chooseKind(seed, index, prompt)
+	local value = random01(seed, index * 17)
+	if prompt.slash and value < 0.42 then return (index % 2 == 0) and "Beam" or "Trail" end
+	if prompt.vortex and value < 0.38 then return "NeonRing" end
+	if prompt.aura and value < 0.34 then return "CoreFlash" end
+	if prompt.rain and value < 0.38 then return (index % 2 == 0) and "Trail" or "Emitter" end
+	if value < 0.43 then return "Emitter" end
+	return KIND_POOL[math.floor(random01(seed, index * 29) * #KIND_POOL) + 1]
+end
+
+local function chooseTexture(element, kind, seed, index)
+	if kind == "Beam" then return (index % 2 == 0) and "Beam" or "BeamAlt" end
+	if kind == "Trail" then return (index % 2 == 0) and "BeamAlt" or "Spark" end
+	if kind == "NeonRing" or kind == "CoreFlash" then return "Impact" end
+	if element == "FIRE" or element == "MAGMA" or element == "PHOENIX" or element == "DRAGON" then
+		return (index % 3 == 0) and "Inferno" or "Spark"
+	elseif element == "ICE" or element == "FROST" or element == "CRYSTAL" then
+		return (index % 2 == 0) and "BeamAlt" or "Impact"
+	elseif element == "WATER" or element == "NATURE" or element == "POISON" then
+		return (index % 2 == 0) and "Smoke" or "Spark"
+	elseif element == "VOID" or element == "SHADOW" or element == "CURSE" or element == "COSMIC" then
+		return (index % 2 == 0) and "BeamAlt" or "Smoke"
+	end
+	return PARTICLE_TEXTURES[math.floor(random01(seed, index * 41) * #PARTICLE_TEXTURES) + 1]
+end
+
+local function makeLayer(element, skillType, promptText, prompt, quality, skillSeed, index)
+	local seed = (skillSeed + index * 104729) % 4294967296
+	local kind = chooseKind(seed, index, prompt)
+	local textureRole = chooseTexture(element, kind, seed, index)
+	local baseMotion, speedFactor, spreadFactor = elementMotion(element)
+	local qualityScale = quality == "High" and 0.88 or (quality == "Extreme" and 1.34 or 1)
+	local sizeScale = prompt.scale * qualityScale
+	local phase = random01(seed, 3) * math.pi * 2
+	local radius = range(seed, 4, 0.15, 3.6) * prompt.scale
+	local y = prompt.rain and range(seed, 5, 7, 15) or range(seed, 5, -1.2, 5.5)
+	local speed = (kind == "NeonRing" or kind == "CoreFlash") and 0 or range(seed, 6, 2, 34) * speedFactor * prompt.speed
+	local startSize = range(seed, 7, 0.65, 7.8) * sizeScale
+	local endSize = range(seed, 8, 0.05, 2.4) * sizeScale
+	local life = range(seed, 9, 0.22, 1.25) * prompt.tempo
+	local emitCount = math.max(1, math.floor(range(seed, 10, 5, prompt.burst and 42 or 28) * qualityScale + 0.5))
+	local roleNames = { "Silhouette", "EnergyContour", "MotionTrace", "CoreAccent", "ParticleEcho", "SpatialRipple", "FragmentPass", "ResidualGlow", "PressureWave", "FinalDetail" }
+	local role = roleNames[((index + (skillSeed % #roleNames) - 1) % #roleNames) + 1]
+	local acceleration = baseMotion + Vector3.new(math.cos(phase) * range(seed, 11, -5, 5), math.sin(phase) * range(seed, 12, -4, 7), 0)
+	if prompt.vortex then acceleration += Vector3.new(-math.cos(phase) * 8, -math.sin(phase) * 5, 0) end
+	if prompt.rain then acceleration += Vector3.new(0, -range(seed, 13, 18, 55), 0) end
+	local delay = (index - 1) * range(seed, 14, 0.012, 0.052) * prompt.tempo
+	local duration = math.max(0.22, life * range(seed, 15, 1.05, 1.85))
+	local lightEmission = range(seed, 16, 0.68, 1)
+	local brightness = range(seed, 17, 3.2, 8)
+
 	return {
-		name = name,
-		kind = kind, -- "Emitter", "Beam", "Trail"
-		textureRole = texRole,
-		texture = TextureLibrary.Get(texRole),
-		offset = opts.offset or Vector3.new(0, 0, 0),
-		colorMode = opts.colorMode or "PrimaryToAccent",
-		emitCount = math.clamp(math.floor((opts.emitCount or 12) + 0.5), 1, 64),
-		rate = math.clamp(math.floor((opts.rate or 16) + 0.5), 1, 44),
-		lifetimeMin = math.max(0.15, opts.lifetimeMin or 0.35),
-		lifetimeMax = math.max(0.22, opts.lifetimeMax or 0.8),
-		speedMin = math.max(0.2, opts.speedMin or 6),
-		speedMax = math.max(0.5, opts.speedMax or 20),
-		sizeStart = math.max(0.15, opts.sizeStart or 3.2),
-		sizeMid = math.max(0.2, opts.sizeMid or 7.0),
-		sizeEnd = math.max(0.05, opts.sizeEnd or 0.3),
-		spread = opts.spread or Vector2.new(42, 42),
-		drag = opts.drag or 1.4,
-		rotSpeedMin = opts.rotSpeedMin or -90,
-		rotSpeedMax = opts.rotSpeedMax or 90,
-		brightness = opts.brightness or 8.4,
-		lightEmission = opts.lightEmission ~= nil and opts.lightEmission or 1.0,
-		zOffset = opts.zOffset or 0,
-		delay = math.max(0, opts.delay or 0),
-		duration = math.max(0.25, opts.duration or 1.5),
-		orientation = opts.orientation or "FacingCamera",
-		width0 = opts.width0 or 3.2,
-		width1 = opts.width1 or 0.9,
-		beamLength = opts.beamLength or 16,
-		acceleration = opts.acceleration or Vector3.new(0, 0, 0),
-		arcHeight = opts.arcHeight or 0,
-		alphaStart = opts.alphaStart or 0.0,
-		alphaMid = opts.alphaMid or 0.14,
+		name = element .. "_" .. skillType .. "_" .. role .. "_" .. index,
+		kind = kind,
+		textureRole = textureRole,
+		texture = TextureLibrary.Get(textureRole),
+		offset = Vector3.new(math.cos(phase) * radius, y + math.sin(phase) * radius * 0.3, range(seed, 18, -1.5, 1.5)),
+		colorMode = COLOR_MODES[math.floor(random01(seed, 19) * #COLOR_MODES) + 1],
+		emitCount = math.clamp(emitCount, 1, 64),
+		rate = 0,
+		lifetimeMin = math.max(0.12, life * 0.72),
+		lifetimeMax = math.max(0.18, life * 1.28),
+		speedMin = math.max(0, speed * 0.55),
+		speedMax = math.max(0, speed * 1.45),
+		sizeStart = math.max(0.08, startSize),
+		sizeMid = math.max(0.1, startSize * range(seed, 20, 0.42, 1.35)),
+		sizeEnd = math.max(0.04, endSize),
+		spread = Vector2.new(range(seed, 21, 18, 92) * spreadFactor, range(seed, 22, 16, 88) * spreadFactor),
+		drag = range(seed, 23, 0.6, prompt.vortex and 3.4 or 2.4),
+		rotSpeedMin = range(seed, 24, -260, -24),
+		rotSpeedMax = range(seed, 25, 24, 320),
+		brightness = brightness,
+		lightEmission = lightEmission,
+		lightInfluence = range(seed, 26, 0, 0.22),
+		zOffset = range(seed, 27, -4, 6),
+		delay = delay,
+		duration = duration,
+		orientation = (random01(seed, 28) > 0.52) and "VelocityParallel" or "FacingCamera",
+		width0 = math.max(0.2, startSize * range(seed, 29, 0.28, 0.9)),
+		width1 = math.max(0.05, endSize * range(seed, 30, 0.12, 0.55)),
+		beamLength = range(seed, 31, 8, 34) * prompt.scale,
+		acceleration = acceleration,
+		arcHeight = range(seed, 32, -3, 8) * prompt.scale,
+		alphaStart = range(seed, 33, 0, 0.18),
+		alphaMid = range(seed, 34, 0.08, 0.38),
 	}
 end
 
 function LayerRecipes.Build(skillType, elementName, _styleIgnored, qualityName, promptText)
-	local el, resolvedEl = ElementConfig.GetElement(elementName)
-	local qMult = ElementConfig.QualityMult[qualityName] or 1.2
-	local st = string.upper(tostring(skillType or "PROJECTILE"))
-	local rawPrompt = tostring(promptText or "")
-	local lowP = string.lower(rawPrompt)
-	local mod = parseModifiers(lowP)
-
-	local h = promptHash(lowP .. ":" .. resolvedEl .. ":" .. st)
-	local jitter = 0.94 + ((h % 18) / 100)
-	local sb = mod.scaleMult * jitter
-	local isSky = mod.isRain or (st == "FLAME_RAIN")
+	local element, resolvedElement = ElementConfig.GetElement(elementName)
+	local quality = qualityName or "Ultra"
+	local promptTextSafe = tostring(promptText or "")
+	local prompt = parsePrompt(promptTextSafe)
+	local skillTypeSafe = string.upper(tostring(skillType or "ORIGINAL_FORM"))
+	local seed = hashString(promptTextSafe .. "|" .. resolvedElement .. "|" .. skillTypeSafe .. "|" .. quality)
 	local layers = {}
-
-	local neonRingCount = (mod.isField or mod.isVortex or mod.isBurst or mod.scaleMult >= 1.18) and 3 or 2
-	local coreCount = (mod.isBurst or mod.hits >= 2) and 2 or 1
-
-	-- 1. Core Stylized Pre-Flash / Warning Glow
-	table.insert(layers, makeLayer("AnimeWarningGlow", "Emitter", "Impact", {
-		offset = Vector3.new(0, isSky and 12.5 or 2.0, 0),
-		colorMode = "AccentToSecondary",
-		emitCount = (6 + mod.hits) * qMult,
-		lifetimeMin = 0.42 * mod.tempoMult, lifetimeMax = 0.82 * mod.tempoMult,
-		speedMin = 0.5, speedMax = 2.6 * mod.speedMult,
-		sizeStart = 4.2 * sb, sizeMid = 9.8 * sb, sizeEnd = 0.5,
-		rotSpeedMin = -60, rotSpeedMax = 60,
-		brightness = 8.8, lightEmission = 1.0, zOffset = 2,
-		delay = 0.0,
-	}))
-
-	-- 2. Main Procedural Flipbook Core Burst
-	table.insert(layers, makeLayer("AnimeCoreBurst", "Emitter", "Inferno", {
-		offset = Vector3.new(0, isSky and 9.5 or 2.3, 0),
-		colorMode = "PrimaryToAccent",
-		emitCount = (18 + mod.hits * 4) * qMult,
-		lifetimeMin = 0.4 * mod.tempoMult, lifetimeMax = 0.78 * mod.tempoMult,
-		speedMin = (isSky and 20 or 8) * mod.speedMult,
-		speedMax = (isSky and 34 or 24) * mod.speedMult,
-		sizeStart = 3.6 * sb, sizeMid = 8.0 * sb, sizeEnd = 0.4,
-		spread = Vector2.new(isSky and 26 or (mod.isVortex and 85 or 52), isSky and 26 or 52),
-		acceleration = isSky and Vector3.new(0, -48, 0) or (mod.isVortex and Vector3.new(0, 12, 0) or Vector3.new(0, 3.5, 0)),
-		rotSpeedMin = mod.isVortex and 180 or -120,
-		rotSpeedMax = mod.isVortex and 360 or 120,
-		drag = mod.isVortex and 2.6 or 1.4,
-		brightness = 9.2, lightEmission = 1.0, zOffset = 3,
-		delay = 0.03 * mod.tempoMult,
-	}))
-
-	-- 3. Multi-hit staggered Slash / Chain / Vortex echoes
-	for hitIdx = 1, mod.hits do
-		local hitDelay = (hitIdx - 1) * (0.11 * mod.tempoMult)
-		local yawSpread = (mod.hits > 1) and ((hitIdx - 1) - (mod.hits - 1) * 0.5) * 1.4 or 0
-		if mod.isSlash or st == "BEAM_SLASH" then
-			table.insert(layers, makeLayer("SlashBeam_" .. hitIdx, "Beam", (hitIdx % 2 == 0) and "Beam" or "BeamAlt", {
-				offset = Vector3.new(yawSpread, 2.2, 0),
-				colorMode = (hitIdx % 2 == 0) and "AccentToSecondary" or "PrimaryToAccent",
-				beamLength = 15 * sb,
-				width0 = (3.4 + (hitIdx == 1 and 0.8 or 0)) * sb,
-				width1 = 0.95 * sb,
-				brightness = 9.2, lightEmission = 1.0,
-				delay = hitDelay, duration = 0.9 * mod.tempoMult,
-			}))
-		elseif mod.isChain or st == "CHAIN_LIGHTNING" then
-			table.insert(layers, makeLayer("ChainArc_" .. hitIdx, "Beam", "BeamAlt", {
-				offset = Vector3.new(yawSpread * 1.5, 2.6 + (hitIdx - 1) * 0.8, 0),
-				colorMode = "AccentToSecondary",
-				beamLength = 17 * sb,
-				width0 = 2.6 * sb,
-				width1 = 1.4 * sb,
-				brightness = 9.8, lightEmission = 1.0,
-				delay = hitDelay, duration = 0.65 * mod.tempoMult,
-			}))
-		else
-			table.insert(layers, makeLayer("CoreBeam_" .. hitIdx, "Beam", (st == "SUMMON_WALL") and "BeamAlt" or "Beam", {
-				offset = Vector3.new(yawSpread, isSky and 12.5 or 2.2, 0),
-				colorMode = "PrimaryToAccent",
-				beamLength = (isSky and 14 or 16) * sb,
-				width0 = (st == "SUMMON_WALL" and 4.6 or 3.4) * sb,
-				width1 = 1.15 * sb,
-				brightness = 9.0, lightEmission = 1.0,
-				delay = hitDelay, duration = 1.05 * mod.tempoMult,
-			}))
+	local usedKinds = {}
+	local kindCounts = {}
+	local reservedSlots = {}
+	for index = 1, 10 do
+		layers[index] = makeLayer(resolvedElement, skillTypeSafe, promptTextSafe, prompt, quality, seed, index)
+		usedKinds[layers[index].kind] = true
+		kindCounts[layers[index].kind] = (kindCounts[layers[index].kind] or 0) + 1
+	end
+	-- Every fallback skill exposes all five supported visual primitives, but their
+	-- positions are hash-selected so the ten-layer stack is not a fixed template.
+	for requiredIndex, requiredKind in ipairs(KIND_POOL) do
+		if not usedKinds[requiredKind] then
+			local slot = ((seed + requiredIndex * 137) % 10) + 1
+			local attempts = 0
+			while attempts < 10 and (reservedSlots[slot] or (kindCounts[layers[slot].kind] or 0) <= 1) do
+				slot = (slot % 10) + 1
+				attempts += 1
+			end
+			if attempts < 10 then
+				reservedSlots[slot] = true
+				local layer = layers[slot]
+				kindCounts[layer.kind] -= 1
+				kindCounts[requiredKind] = 1
+				usedKinds[requiredKind] = true
+				layer.kind = requiredKind
+			layer.textureRole = chooseTexture(resolvedElement, requiredKind, seed, slot)
+			layer.texture = TextureLibrary.Get(layer.textureRole)
+			if requiredKind == "NeonRing" or requiredKind == "CoreFlash" then
+				layer.speedMin = 0
+				layer.speedMax = 0
+			elseif requiredKind == "Beam" or requiredKind == "Trail" then
+				layer.speedMin = math.max(layer.speedMin, 4)
+				layer.speedMax = math.max(layer.speedMax, 12)
+				end
+			end
 		end
 	end
-
-	-- 4. Velocity Streaks & Sparks
-	table.insert(layers, makeLayer("AnimeStreaks", "Emitter", "Spark", {
-		offset = Vector3.new(0, isSky and 6.5 or 2.1, 0),
-		colorMode = "PrimaryToAccent",
-		emitCount = (20 + mod.hits * 6) * qMult,
-		lifetimeMin = 0.28 * mod.tempoMult, lifetimeMax = 0.68 * mod.tempoMult,
-		speedMin = 18 * mod.speedMult, speedMax = 42 * mod.speedMult,
-		sizeStart = 2.0 * sb, sizeMid = 1.15 * sb, sizeEnd = 0.1,
-		spread = Vector2.new(mod.isBurst and 110 or 72, mod.isBurst and 90 or 50),
-		orientation = "VelocityParallel",
-		brightness = 9.8, lightEmission = 1.0, zOffset = 4,
-		delay = 0.04 * mod.tempoMult,
-	}))
-
-	-- 5. Conditional Vortex / Domain Swirl Ring
-	if mod.isVortex or mod.isField or mod.isAura then
-		table.insert(layers, makeLayer("DomainSwirl", "Emitter", "Impact", {
-			offset = Vector3.new(0, 0.85, 0),
-			colorMode = "SecondaryToPrimary",
-			emitCount = 14 * qMult,
-			lifetimeMin = 0.85 * mod.tempoMult, lifetimeMax = 1.55 * mod.tempoMult,
-			speedMin = 1.2 * mod.speedMult, speedMax = 4.5 * mod.speedMult,
-			sizeStart = 4.8 * sb, sizeMid = 11.8 * sb, sizeEnd = 0.6,
-			rotSpeedMin = 140, rotSpeedMax = 290,
-			drag = 2.8,
-			brightness = 8.4, lightEmission = 1.0, zOffset = 1,
-			alphaStart = 0.12, alphaMid = 0.24,
-			delay = 0.06 * mod.tempoMult,
-		}))
+	local neonCount = 0
+	local coreCount = 0
+	for _, layer in ipairs(layers) do
+		if layer.kind == "NeonRing" then neonCount += 1 end
+		if layer.kind == "CoreFlash" then coreCount += 1 end
 	end
-
-	-- 6. Sweeping Ribbon Trails (scaled by prompt archetype)
-	local trailCount = (mod.isSlash or mod.isVortex or mod.isAura or mod.hits >= 2) and 2 or 1
-	for tIdx = 1, trailCount do
-		table.insert(layers, makeLayer("EnergyTrail_" .. tIdx, "Trail", (tIdx == 1) and "BeamAlt" or "Beam", {
-			offset = Vector3.new((tIdx == 2) and 1.2 or 0, (tIdx == 2) and 1.2 or (isSky and 9.5 or 2.2), 0),
-			colorMode = (tIdx == 1) and "AccentToSecondary" or "PrimaryToAccent",
-			width0 = ((tIdx == 1) and 2.8 or 2.1) * sb,
-			width1 = 0.28,
-			lifetimeMin = 0.28 * mod.tempoMult, lifetimeMax = 0.56 * mod.tempoMult,
-			brightness = 9.0, lightEmission = 1.0,
-			delay = 0.02 + (tIdx - 1) * 0.06,
-			duration = 0.78 * mod.tempoMult,
-			arcHeight = ((tIdx == 1) and 2.4 or 6.4) * sb,
-		}))
-	end
-
-	-- 7. Conditional Lingering Ember Wisps
-	if mod.isBurst or mod.isRain or mod.isAura or mod.isField or mod.hits >= 2 then
-		table.insert(layers, makeLayer("AnimeEmberWisps", "Emitter", "Spark", {
-			offset = Vector3.new(0, 1.4, 0),
-			colorMode = "AccentToSecondary",
-			emitCount = 16 * qMult,
-			lifetimeMin = 0.9 * mod.tempoMult, lifetimeMax = 1.65 * mod.tempoMult,
-			speedMin = 2.4 * mod.speedMult, speedMax = 8.4 * mod.speedMult,
-			sizeStart = 1.25 * sb, sizeMid = 0.85 * sb, sizeEnd = 0.12,
-			spread = Vector2.new(72, 72),
-			acceleration = Vector3.new(0, 6.5, 0),
-			rotSpeedMin = -180, rotSpeedMax = 180,
-			drag = 1.8,
-			brightness = 8.6, lightEmission = 1.0, zOffset = 5,
-			delay = 0.08 * mod.tempoMult,
-		}))
-	end
-
-	-- 8. Ground Shockwave Burst
-	table.insert(layers, makeLayer("AnimeShockwave", "Emitter", "Impact", {
-		offset = Vector3.new(0, 0.55, 0),
-		colorMode = "AccentToSecondary",
-		emitCount = (10 + (mod.isBurst and 6 or 0)) * qMult,
-		lifetimeMin = 0.3 * mod.tempoMult, lifetimeMax = 0.62 * mod.tempoMult,
-		speedMin = 1.2, speedMax = 6.5 * mod.speedMult,
-		sizeStart = 3.8 * sb, sizeMid = 11.6 * sb, sizeEnd = 0.35,
-		rotSpeedMin = -90, rotSpeedMax = 90,
-		brightness = 9.6, lightEmission = 1.0, zOffset = 5,
-		delay = (isSky and 0.12 or 0.05) * mod.tempoMult,
-	}))
-
-	-- 9. Conditional Soft Tinted Smoke (only when prompt calls for it or big impact)
-	if mod.wantSmoke or isSky then
-		table.insert(layers, makeLayer("SoftSmokePlume", "Emitter", "Smoke", {
-			offset = Vector3.new(0, 1.0, 0),
-			colorMode = "DarkSmoke",
-			emitCount = 8 * qMult,
-			lifetimeMin = 0.68 * mod.tempoMult, lifetimeMax = 1.3 * mod.tempoMult,
-			speedMin = 2.4 * mod.speedMult, speedMax = 7.0 * mod.speedMult,
-			sizeStart = 3.2 * sb, sizeMid = 6.6 * sb, sizeEnd = 9.0 * sb,
-			spread = Vector2.new(58, 58),
-			rotSpeedMin = -45, rotSpeedMax = 45,
-			drag = 2.4,
-			brightness = 2.0, lightEmission = 0.35, zOffset = -1,
-			alphaStart = 0.38, alphaMid = 0.65,
-			delay = 0.12 * mod.tempoMult,
-		}))
-	end
-
-	-- Procedural completion: every local fallback skill must have exactly ten layers.
-	-- These details are derived from the prompt/element/skill hash, not copied VFX presets.
-	local generatedKinds = { "NeonRing", "CoreFlash", "Beam", "Trail", "Emitter" }
-	local generatedTextures = { "Impact", "BeamAlt", "Spark", "Inferno", "Smoke", "Beam" }
-	while #layers < 10 do
-		local layerIndex = #layers + 1
-		local seed = (h + layerIndex * 137 + string.byte(st, ((layerIndex - 1) % #st) + 1) * 19) % 997
-		local kind = generatedKinds[(seed % #generatedKinds) + 1]
-		local textureRole = generatedTextures[((seed * 3 + layerIndex) % #generatedTextures) + 1]
-		local spread = 0.75 + ((seed % 43) / 100)
-		local startSize = (1.1 + (seed % 57) / 10) * sb
-		local endSize = (0.08 + (seed % 13) / 10) * sb
-		table.insert(layers, makeLayer(
-			"Generated_" .. st .. "_Detail_" .. layerIndex,
-			kind,
-			textureRole,
-			{
-				offset = Vector3.new(((seed % 9) - 4) * 0.42, isSky and (8 + layerIndex * 0.55) or (0.6 + layerIndex * 0.24), ((seed % 7) - 3) * 0.32),
-				colorMode = (layerIndex % 3 == 0) and "AccentToSecondary" or ((layerIndex % 2 == 0) and "SecondaryToPrimary" or "PrimaryToAccent"),
-				emitCount = 4 + (seed % 19) * qMult,
-				rate = 0,
-				lifetimeMin = (0.22 + (seed % 21) / 100) * mod.tempoMult,
-				lifetimeMax = (0.48 + (seed % 39) / 100) * mod.tempoMult,
-				speedMin = (kind == "NeonRing" or kind == "CoreFlash") and 0 or (2 + (seed % 15)) * mod.speedMult,
-				speedMax = (kind == "NeonRing" or kind == "CoreFlash") and 0 or (8 + (seed % 31)) * mod.speedMult,
-				sizeStart = startSize * spread,
-				sizeMid = startSize * (0.55 + (seed % 24) / 100),
-				sizeEnd = endSize,
-				width0 = startSize * 0.48,
-				width1 = endSize * 0.22,
-				beamLength = (10 + (seed % 24)) * sb,
-				arcHeight = ((seed % 8) - 2) * sb,
-				brightness = 4.2 + (seed % 45) / 10,
-				lightEmission = 0.72 + (seed % 25) / 100,
-				zOffset = (layerIndex % 5) - 2,
-				delay = (layerIndex - 1) * 0.035 * mod.tempoMult,
-				duration = (0.42 + (seed % 45) / 100) * mod.tempoMult,
-			}
-		))
-	end
-	while #layers > 10 do
-		table.remove(layers)
-	end
-
+	local baseMotion = elementMotion(resolvedElement)
 	return {
-		element = resolvedEl,
+		element = resolvedElement,
 		style = LayerRecipes.STYLE,
-		quality = qualityName or "Ultra",
-		skillType = st,
-		prompt = rawPrompt,
-		primaryColor = el.Primary,
-		secondaryColor = el.Secondary,
-		accentColor = el.Accent,
-		neonRingCount = neonRingCount,
+		quality = quality,
+		skillType = skillTypeSafe,
+		prompt = promptTextSafe,
+		primaryColor = element.Primary,
+		secondaryColor = element.Secondary,
+		accentColor = element.Accent,
+		neonRingCount = neonCount,
 		coreCount = coreCount,
-		tempoMult = mod.tempoMult,
+		tempoMult = prompt.tempo,
 		layers = layers,
 		layerCount = #layers,
 	}
