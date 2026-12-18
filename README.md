@@ -1,46 +1,47 @@
 # AetherForge Magic Lab
 
-AetherForge is a Roblox Studio anime-stylized, VFX-only skill generator. The active pipeline is:
+A Roblox Studio VFX generator powered by Cloudflare Workers AI. The AI designs original spell compositions; Roblox executes only the validated VFX data.
 
-Prompt -> Cloudflare Worker -> Workers AI -> validated skill JSON -> Roblox server -> existing EffectFactory / SkillGenerator -> preview and ModuleScript export.
+**Pipeline:** Prompt -> Cloudflare Worker -> Workers AI -> strict JSON validation -> Roblox server -> EffectFactory -> preview / ModuleScript export.
 
-## Visual contract
+## Generator contract
 
-- Art direction: Anime Stylized only.
-- VFX only: no generated sounds, animations, or combat scripts.
-- Layer types: 2D ParticleEmitter, Beam, Trail, NeonRing, CoreFlash.
-- Exactly six skills per generation: Z, X, C, V, B, M2.
-- Exactly ten layers per skill.
-- Each layer includes a verified texture key, light values, brightness, z offset, emit count, lifetime, speed, size and rate.
-- Export remains a self-contained Luau ModuleScript with Effect.Play({ Parent, Origin, Direction, Scale, Loop }).
+- **32 elements:** FIRE, ICE, LIGHTNING, WATER, WIND, EARTH, VOID, SOLAR, LUNAR, PLASMA, SHADOW, LIGHT, CRYSTAL, MAGMA, NATURE, BLOOD, GRAVITY, TIME, SPACE, SOUND, POISON, METAL, SAND, STORM, SPIRIT, ARCANE, ASTRAL, DRAGON, PHOENIX, FROST, CURSE, COSMIC.
+- **6 original skills:** Z, X, C, V, B, M2.
+- **10 individually designed layers per skill.**
+- **One visual direction:** Anime Stylized.
+- **VFX only:** no audio, animation, UI, or combat code.
+- Layer primitives: 2D ParticleEmitter, Beam, Trail, NeonRing, CoreFlash.
+- Export: self-contained ASCII Luau ModuleScript with `Effect.Play({ Parent, Origin, Direction, Scale, Loop })`.
+
+The Worker contains no canned `SLOT_DESIGNS` or `LAYER_BLUEPRINTS`. Each request is sent to Cloudflare Workers AI with a strict JSON Schema and a prompt requiring six structurally distinct skills. It rejects duplicate/missing skill structures. Invalid individual layer values are repaired deterministically from the request/slot/layer seed; unknown texture keys are replaced with one of the verified texture keys and `emitCount` is clamped to at least 1. If the AI returns an incomplete skill or fails, the Worker returns an error and Roblox uses the existing prompt-driven procedural LayerRecipes fallback. That fallback is not presented as AI output.
 
 ## Cloudflare Worker
 
-Active Worker URL: https://aetherforge-ai.oraa.workers.dev
+Worker: [aetherforge-ai](https://aetherforge-ai.oraa.workers.dev)
 
-Active endpoint:
-- GET /health
-- POST /generate-skill
+- `GET /health`
+- `POST /generate-skill` (Bearer authenticated)
 
-The Worker uses the Workers AI binding (env.AI) and JSON Schema output. Model tiers:
-- High: @cf/meta/llama-3.1-8b-instruct
-- Ultra: @cf/meta/llama-3.3-70b-instruct-fp8-fast
-- Extreme: @cf/meta/llama-3.3-70b-instruct-fp8-fast
+The Worker uses the Cloudflare Workers AI binding, not Gemini or a third-party API key:
+- High: `@cf/meta/llama-3.1-8b-instruct`
+- Ultra: `@cf/meta/llama-3.3-70b-instruct-fp8-fast`
+- Extreme: `@cf/meta/llama-3.3-70b-instruct-fp8-fast` with a larger generation budget
 
-No Gemini key or external AI_API_KEY is required. AETHERFORGE_SECRET is the required Bearer credential. AI_API_KEY is documented as an optional future BYOK secret and is not consumed by the current Workers AI binding.
+The Durable Object `VFXJobs` binding enforces an 8-request-per-minute IP rate limit. `AETHERFORGE_SECRET` is the required Worker bearer secret. `AI_API_KEY` is not required for Workers AI.
 
-The Worker validates the request element and quality, limits request size, applies a best-effort per-isolate IP rate guard, and normalizes invalid AI output. Missing fields and invalid texture keys are repaired from deterministic Anime Stylized recipes; emitCount is always at least one. If the AI call fails, the Worker returns deterministic fallback data with the same six-by-ten shape.
+## Roblox integration
 
-## Roblox security and integration
+- Only `ServerScriptService.AetherForgeServer` calls `HttpService:RequestAsync`.
+- Production bearer credentials are read through Roblox Secrets Store.
+- The bridge accepts all 32 ElementConfig elements.
+- Each texture key resolves only through `TextureLibrary.Verified`; no asset IDs are invented.
+- EffectFactory creates per-layer ParticleEmitter, Beam, Trail, NeonRing, and CoreFlash instances.
+- The effect runtime has no Sound or Animation dependency.
+- Worker failure or schema failure uses the local procedural LayerRecipes fallback.
+- Existing UI, history, remotes, preview and export flow are retained.
 
-- HttpService:RequestAsync is called only by ServerScriptService.AetherForgeServer.
-- The server reads AETHERFORGE_SECRET from Roblox Secrets Store and sends it only as the Worker Authorization header.
-- The LocalScript never receives the Worker secret.
-- Every textureKey is resolved through ReplicatedStorage.AetherForge.Modules.TextureLibrary.Verified. The bridge rejects unknown keys and IDs.
-- Worker failure, timeout, invalid JSON, or schema rejection falls back to the existing local SkillGenerator.
-- The current Roblox UI, history, preview, remotes and export flow are preserved.
-
-Verified texture keys and IDs:
+### Verified texture allowlist
 
 | Key | Asset |
 |---|---|
@@ -52,25 +53,26 @@ Verified texture keys and IDs:
 | Inferno | rbxassetid://10418703650 |
 | BaseplateStud | rbxassetid://6372755229 |
 
-BaseplateStud is a surface texture, not a particle sprite; the other six keys are preferred for particle layers.
+BaseplateStud is a surface texture, not a particle sprite.
 
 ## Repository files
 
-- Worker source: [cloudflare/src/index.ts](cloudflare/src/index.ts)
-- Wrangler configuration: [cloudflare/wrangler.toml](cloudflare/wrangler.toml)
-- GitHub Actions deployment: [.github/workflows/deploy.yml](.github/workflows/deploy.yml)
-- Full setup and curl tests: [docs/CLOUDFLARE-ROBLOX-MAGIC-LAB.md](docs/CLOUDFLARE-ROBLOX-MAGIC-LAB.md)
-- Server bridge: [roblox/CloudflareSkillBridge.lua](roblox/CloudflareSkillBridge.lua)
-- Server integration: [roblox/AetherForgeServer.server.lua](roblox/AetherForgeServer.server.lua)
-- Verified texture map: [roblox/TextureLibrary.lua](roblox/TextureLibrary.lua)
-- VFX-only effect runtime: [roblox/EffectFactory.lua](roblox/EffectFactory.lua)
+- Worker: [cloudflare/src/index.ts](cloudflare/src/index.ts)
+- Wrangler: [cloudflare/wrangler.toml](cloudflare/wrangler.toml)
+- Deploy workflow: [.github/workflows/deploy.yml](.github/workflows/deploy.yml)
+- Setup and curl tests: [docs/CLOUDFLARE-ROBLOX-MAGIC-LAB.md](docs/CLOUDFLARE-ROBLOX-MAGIC-LAB.md)
+- Roblox server bridge: [roblox/CloudflareSkillBridge.lua](roblox/CloudflareSkillBridge.lua)
+- Roblox server: [roblox/AetherForgeServer.server.lua](roblox/AetherForgeServer.server.lua)
+- Element config: [roblox/ElementConfig.lua](roblox/ElementConfig.lua)
+- Procedural local fallback: [roblox/LayerRecipes.lua](roblox/LayerRecipes.lua)
+- VFX runtime: [roblox/EffectFactory.lua](roblox/EffectFactory.lua)
 - Module exporter: [roblox/SkillGenerator.lua](roblox/SkillGenerator.lua)
+- Texture allowlist: [roblox/TextureLibrary.lua](roblox/TextureLibrary.lua)
 
-The old cloudflare/worker.js remains imported by src/index.ts as a compatibility module for existing /v1 routes and the deployed VFXJobs Durable Object; it is not deployed as the entrypoint. AetherForgeGitHub*.lua files are retained as legacy references. Wrangler deploys only cloudflare/src/index.ts.
+## Verification
 
-## Verification status
-
-- Roblox Luau bytecode compilation passed for AetherForgeServer, CloudflareSkillBridge, AetherForgeClient and SkillGenerator.
-- A generated standalone ModuleScript compiled successfully after adding Beam and Trail export support.
-- Studio Play started and AetherForgeServer reported WorkerMode=LOCAL because no production Roblox secret was configured in the local Studio session.
-- The new Worker source has not yet been deployed with AETHERFORGE_SECRET, so a live AI request is not yet verified. Follow the setup guide to configure both secrets and deploy before marking the end-to-end connection live.
+- Studio Luau bytecode compilation passed for AetherForgeServer, CloudflareSkillBridge, EffectFactory, SkillGenerator and LayerRecipes.
+- Fresh-cloned local fallback test passed all 32 elements, six skills per element and ten layers per skill.
+- A generated 10-layer standalone ModuleScript compiled successfully.
+- Runtime EffectFactory test created ParticleEmitter, Beam, Trail and Neon parts and verified zero Sound instances.
+- The currently deployed Cloudflare Worker still needs the new `src/index.ts` build deployed and `AETHERFORGE_SECRET` configured before the AI endpoint is live.
