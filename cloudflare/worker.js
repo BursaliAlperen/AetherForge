@@ -13,7 +13,17 @@ const TYPE_TERMS={
  "Meteor":["meteor","falling meteor","comet","meteor fall","göktaşı","meteor düşüşü"],
  "Magic Circle":["magic circle","rune circle","magic sigil","summoning circle","spell circle","büyü çemberi","rune"],
 };
-function inferType(prompt){const p=String(prompt||"").toLowerCase();let best="Fireball",bestScore=0;for(const [type,terms] of Object.entries(TYPE_TERMS)){let score=0;for(const term of terms){if(p.includes(term))score=Math.max(score,term.length+(p.startsWith(term)?3:0));}if(score>bestScore){best=type;bestScore=score;}}return bestScore?best:"Fireball";}
+function inferType(prompt){
+ const p=String(prompt||"").toLowerCase();
+ let best="Fireball",bestPos=Infinity,bestLen=0;
+ for(const [type,terms] of Object.entries(TYPE_TERMS)){
+  for(const term of terms){
+   const pos=p.indexOf(term);
+   if(pos>=0&&(pos<bestPos||(pos===bestPos&&term.length>bestLen))){best=type;bestPos=pos;bestLen=term.length;}
+  }
+ }
+ return bestPos===Infinity?"Fireball":best;
+}
 const MODELS=["@cf/zai-org/glm-4.7-flash"];
 // Owner-supplied candidate Roblox texture IDs. These are NOT independently verified.
 const TEXTURES=["122956168511311","91404256721359","135544709716268","80724499563611","115654001747694","102214134849541","114451541113844","93906237091593","121347945923026","106902266088592","82274412422032","119425110246147","99363675547833","78194659981971","112196636545174","82151694494876","128165684782000","112020728383038","114053913436657","5860841663","5857851812","5857851618","6711256324","5833235272","6772783963","5833323391","5857892330","5857892405","5857931724","5860841737","6772766862","6772766551","6749057157","6703369286","6772766413","6803084085","8983307836","14302399641","3845808160","79460302119709","12402851670","116676047771952","15813029399","82033827591449","917189380","1084969783","17062454806","16879962690","117696782406615","12104767407","14242056438","14197491097","125642517214853","115360200531267","7484042555","8388159816","7511840121","7435090396","104640407878363","7483882144","7382246703","10418703650","9922947813","7382243964","867619398","16879789169","16878181512","14590086212","8030734851","18682826321","126034245450101","9659008631","17296456452","11871320339","15415212938","11866744589","7216851093","16867483883","11846119288","11844017484","11458438415","13780092154","13780268621","109440284900004","13782885260","15441282898","14431663347","16892453445","12823611043","rbxasset://textures/particles/smoke_main.dds","rbxasset://textures/particles/fire_main.dds","rbxasset://textures/particles/sparkles_main.dds","rbxasset://textures/particles/fire_sparks_main.dds","rbxasset://textures/particles/explosion01_core_main.dds","rbxasset://textures/particles/explosion01_implosion_main.dds","rbxasset://textures/particles/explosion01_shockwave_main.dds","rbxasset://textures/particles/explosion01_smoke_main.dds","rbxasset://textures/particles/forcefield_vortex_main.dds","rbxasset://textures/particles/SquareParticle.png","rbxasset://textures/particles/flare_main.dds","6823766871","2282042320","1084981840","2273547790"];
