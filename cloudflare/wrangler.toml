@@ -6,6 +6,12 @@ workers_dev = true
 [ai]
 binding = "AI"
 
+# Preserve the existing VFXJobs Durable Object namespace.
+# Keep the class name unchanged; no new namespace migration is created.
+[[durable_objects.bindings]]
+name = "JOBS"
+class_name = "VFXJobs"
+
 [vars]
 APP_ENV = "production"
 AI_MODEL_HIGH = "@cf/meta/llama-3.1-8b-instruct"
