@@ -1,6 +1,6 @@
 {
   "schema": "aetherforge.roblox.v1",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "AetherForge Roblox runtime manifest. Data only; no remote code execution.",
   "textureCategories": [
     {
@@ -628,6 +628,330 @@
       "frames": 1,
       "source": "user-provided",
       "verified": false
+    },
+    {
+      "id": "867619398",
+      "name": "Soft Glow",
+      "category": "aura",
+      "flipbookGrid": "None",
+      "frames": 1,
+      "source": "public-vfxmith-texture-shortlist",
+      "verified": false
+    },
+    {
+      "id": "16879789169",
+      "name": "Hit Flash",
+      "category": "impact",
+      "flipbookGrid": "None",
+      "frames": 1,
+      "source": "public-vfxmith-texture-shortlist",
+      "verified": false
+    },
+    {
+      "id": "16878181512",
+      "name": "Spark Dot",
+      "category": "impact",
+      "flipbookGrid": "None",
+      "frames": 1,
+      "source": "public-vfxmith-texture-shortlist",
+      "verified": false
+    },
+    {
+      "id": "14590086212",
+      "name": "Lens Star",
+      "category": "impact",
+      "flipbookGrid": "None",
+      "frames": 1,
+      "source": "public-vfxmith-texture-shortlist",
+      "verified": false
+    },
+    {
+      "id": "8030734851",
+      "name": "Spark Streak",
+      "category": "slash",
+      "flipbookGrid": "None",
+      "frames": 1,
+      "source": "public-vfxmith-texture-shortlist",
+      "verified": false
+    },
+    {
+      "id": "18682826321",
+      "name": "Thin Ring",
+      "category": "impact",
+      "flipbookGrid": "None",
+      "frames": 1,
+      "source": "public-vfxmith-texture-shortlist",
+      "verified": false
+    },
+    {
+      "id": "126034245450101",
+      "name": "Ring Burst Flipbook",
+      "category": "impact",
+      "flipbookGrid": "Grid4x4",
+      "frames": 16,
+      "source": "public-vfxmith-texture-shortlist",
+      "verified": false
+    },
+    {
+      "id": "9659008631",
+      "name": "Shock Disc",
+      "category": "impact",
+      "flipbookGrid": "None",
+      "frames": 1,
+      "source": "public-vfxmith-texture-shortlist",
+      "verified": false
+    },
+    {
+      "id": "17296456452",
+      "name": "Radial Spike Burst",
+      "category": "impact",
+      "flipbookGrid": "None",
+      "frames": 1,
+      "source": "public-vfxmith-texture-shortlist",
+      "verified": false
+    },
+    {
+      "id": "11871320339",
+      "name": "Soft Smoke Flipbook",
+      "category": "smoke",
+      "flipbookGrid": "Grid4x4",
+      "frames": 16,
+      "source": "public-vfxmith-texture-shortlist",
+      "verified": false
+    },
+    {
+      "id": "15415212938",
+      "name": "Dense Billow Flipbook",
+      "category": "smoke",
+      "flipbookGrid": "Grid4x4",
+      "frames": 16,
+      "source": "public-vfxmith-texture-shortlist",
+      "verified": false
+    },
+    {
+      "id": "11866744589",
+      "name": "Rising Smoke Flipbook",
+      "category": "smoke",
+      "flipbookGrid": "Grid4x4",
+      "frames": 16,
+      "source": "public-vfxmith-texture-shortlist",
+      "verified": false
+    },
+    {
+      "id": "7216851093",
+      "name": "Dust Cloud",
+      "category": "smoke",
+      "flipbookGrid": "None",
+      "frames": 1,
+      "source": "public-vfxmith-texture-shortlist",
+      "verified": false
+    },
+    {
+      "id": "16867483883",
+      "name": "Toon Smoke Flipbook",
+      "category": "smoke",
+      "flipbookGrid": "Grid4x4",
+      "frames": 16,
+      "source": "public-vfxmith-texture-shortlist",
+      "verified": false
+    },
+    {
+      "id": "11846119288",
+      "name": "Toon Fire Flipbook",
+      "category": "flame",
+      "flipbookGrid": "Grid4x4",
+      "frames": 16,
+      "source": "public-vfxmith-texture-shortlist",
+      "verified": false
+    },
+    {
+      "id": "11844017484",
+      "name": "Flame Tongue Flipbook",
+      "category": "flame",
+      "flipbookGrid": "Grid4x4",
+      "frames": 16,
+      "source": "public-vfxmith-texture-shortlist",
+      "verified": false
+    },
+    {
+      "id": "11458438415",
+      "name": "Energy Fire Flipbook",
+      "category": "flame",
+      "flipbookGrid": "Grid8x8",
+      "frames": 64,
+      "source": "public-vfxmith-texture-shortlist",
+      "verified": false
+    },
+    {
+      "id": "13780092154",
+      "name": "Lightning Curl Flipbook",
+      "category": "beam",
+      "flipbookGrid": "Grid4x4",
+      "frames": 16,
+      "source": "public-vfxmith-texture-shortlist",
+      "verified": false
+    },
+    {
+      "id": "13780268621",
+      "name": "Crescent Slash Flipbook",
+      "category": "slash",
+      "flipbookGrid": "Grid4x4",
+      "frames": 16,
+      "source": "public-vfxmith-texture-shortlist",
+      "verified": false
+    },
+    {
+      "id": "109440284900004",
+      "name": "Wind Swirl Flipbook",
+      "category": "aura",
+      "flipbookGrid": "Grid4x4",
+      "frames": 16,
+      "source": "public-vfxmith-texture-shortlist",
+      "verified": false
+    },
+    {
+      "id": "13782885260",
+      "name": "Ground Crack Flipbook",
+      "category": "impact",
+      "flipbookGrid": "Grid4x4",
+      "frames": 16,
+      "source": "public-vfxmith-texture-shortlist",
+      "verified": false
+    },
+    {
+      "id": "15441282898",
+      "name": "Rock Debris Flipbook",
+      "category": "impact",
+      "flipbookGrid": "Grid2x2",
+      "frames": 4,
+      "source": "public-vfxmith-texture-shortlist",
+      "verified": false
+    },
+    {
+      "id": "14431663347",
+      "name": "Liquid Splash Flipbook",
+      "category": "impact",
+      "flipbookGrid": "Grid4x4",
+      "frames": 16,
+      "source": "public-vfxmith-texture-shortlist",
+      "verified": false
+    },
+    {
+      "id": "16892453445",
+      "name": "Beam Flow",
+      "category": "beam",
+      "flipbookGrid": "None",
+      "frames": 1,
+      "source": "public-vfxmith-texture-shortlist",
+      "verified": false
+    },
+    {
+      "id": "12823611043",
+      "name": "Beam Smoke Strands",
+      "category": "beam",
+      "flipbookGrid": "None",
+      "frames": 1,
+      "source": "public-vfxmith-texture-shortlist",
+      "verified": false
+    },
+    {
+      "id": "rbxasset://textures/particles/smoke_main.dds",
+      "name": "Built-in Smoke",
+      "category": "smoke",
+      "flipbookGrid": "None",
+      "frames": 1,
+      "source": "roblox-engine-builtin",
+      "verified": true
+    },
+    {
+      "id": "rbxasset://textures/particles/fire_main.dds",
+      "name": "Built-in Fire",
+      "category": "flame",
+      "flipbookGrid": "None",
+      "frames": 1,
+      "source": "roblox-engine-builtin",
+      "verified": true
+    },
+    {
+      "id": "rbxasset://textures/particles/sparkles_main.dds",
+      "name": "Built-in Sparkles",
+      "category": "impact",
+      "flipbookGrid": "None",
+      "frames": 1,
+      "source": "roblox-engine-builtin",
+      "verified": true
+    },
+    {
+      "id": "rbxasset://textures/particles/fire_sparks_main.dds",
+      "name": "Built-in Fire Sparks",
+      "category": "flame",
+      "flipbookGrid": "None",
+      "frames": 1,
+      "source": "roblox-engine-builtin",
+      "verified": true
+    },
+    {
+      "id": "rbxasset://textures/particles/explosion01_core_main.dds",
+      "name": "Built-in Explosion Core",
+      "category": "impact",
+      "flipbookGrid": "None",
+      "frames": 1,
+      "source": "roblox-engine-builtin",
+      "verified": true
+    },
+    {
+      "id": "rbxasset://textures/particles/explosion01_implosion_main.dds",
+      "name": "Built-in Soft Glow",
+      "category": "aura",
+      "flipbookGrid": "None",
+      "frames": 1,
+      "source": "roblox-engine-builtin",
+      "verified": true
+    },
+    {
+      "id": "rbxasset://textures/particles/explosion01_shockwave_main.dds",
+      "name": "Built-in Shockwave",
+      "category": "impact",
+      "flipbookGrid": "None",
+      "frames": 1,
+      "source": "roblox-engine-builtin",
+      "verified": true
+    },
+    {
+      "id": "rbxasset://textures/particles/explosion01_smoke_main.dds",
+      "name": "Built-in Explosion Smoke",
+      "category": "smoke",
+      "flipbookGrid": "None",
+      "frames": 1,
+      "source": "roblox-engine-builtin",
+      "verified": true
+    },
+    {
+      "id": "rbxasset://textures/particles/forcefield_vortex_main.dds",
+      "name": "Built-in Vortex",
+      "category": "aura",
+      "flipbookGrid": "None",
+      "frames": 1,
+      "source": "roblox-engine-builtin",
+      "verified": true
+    },
+    {
+      "id": "rbxasset://textures/particles/SquareParticle.png",
+      "name": "Built-in Square Particle",
+      "category": "shape",
+      "flipbookGrid": "None",
+      "frames": 1,
+      "source": "roblox-engine-builtin",
+      "verified": true
+    },
+    {
+      "id": "rbxasset://textures/particles/flare_main.dds",
+      "name": "Built-in Flare",
+      "category": "aura",
+      "flipbookGrid": "None",
+      "frames": 1,
+      "source": "roblox-engine-builtin",
+      "verified": true
     }
   ],
   "generation": {
@@ -637,5 +961,5 @@
     "model": "@cf/meta/llama-3.1-8b-instruct",
     "note": "No Gemini key. Uses Cloudflare Workers AI binding."
   },
-  "assetPolicy": "Publicly referenced IDs are candidates, not verified in this experience. Roblox ownership, permission, moderation and renderability must be tested before marking verified."
+  "assetPolicy": "Public reference IDs are candidates, not independently verified for this experience. Roblox built-in rbxasset paths are engine-provided. Verify third-party ownership, permissions, moderation and renderability before marking verified."
 }
