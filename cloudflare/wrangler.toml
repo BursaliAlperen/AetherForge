@@ -1,0 +1,6 @@
+name = "aetherforge-gemini"
+main = "worker.js"
+compatibility_date = "2026-12-18"
+
+[vars]
+GEMINI_MODEL = "gemini-3.8-flash"
