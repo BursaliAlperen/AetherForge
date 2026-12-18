@@ -164,7 +164,11 @@ function deterministicFallback(element: ElementName, quality: Quality) {
     style: "Anime Stylized" as const,
     quality,
     skills: SLOT_DESIGNS.map((design, skillIndex) => ({
-      ...design,
+      slot: design.slot,
+      name: design.name,
+      effectType: design.type,
+      damage: design.damage,
+      cooldown: design.cooldown,
       layers: LAYER_BLUEPRINTS.map((_, layerIndex) => fallbackLayer(element, skillIndex, layerIndex, quality)),
       primaryColor,
       secondaryColor,
