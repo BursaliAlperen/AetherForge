@@ -1,60 +1,43 @@
-import legacyWorker, { VFXJobs } from "../worker.js";
-export { VFXJobs };
-
 export interface Env {
-  AI: {
-    run(model: string, input: Record<string, unknown>): Promise<unknown>;
-  };
+  AI: { run(model: string, input: Record<string, unknown>): Promise<unknown> };
+  JOBS?: DurableObjectNamespace;
   AETHERFORGE_SECRET: string;
-  // Optional BYOK slot for a future external provider. Workers AI binding does not need this.
-  AI_API_KEY?: string;
   AI_MODEL_HIGH?: string;
   AI_MODEL_ULTRA?: string;
   AI_MODEL_EXTREME?: string;
 }
 
-type ElementName = "EARTH" | "FIRE" | "ICE" | "LIGHTNING" | "VOID" | "WATER" | "WIND";
+type ElementName =
+  | "FIRE" | "ICE" | "LIGHTNING" | "WATER" | "WIND" | "EARTH" | "VOID"
+  | "SOLAR" | "LUNAR" | "PLASMA" | "SHADOW" | "LIGHT" | "CRYSTAL" | "MAGMA"
+  | "NATURE" | "BLOOD" | "GRAVITY" | "TIME" | "SPACE" | "SOUND" | "POISON"
+  | "METAL" | "SAND" | "STORM" | "SPIRIT" | "ARCANE" | "ASTRAL" | "DRAGON"
+  | "PHOENIX" | "FROST" | "CURSE" | "COSMIC";
 type Quality = "High" | "Ultra" | "Extreme";
 type Slot = "Z" | "X" | "C" | "V" | "B" | "M2";
 type LayerKind = "ParticleEmitter" | "Beam" | "Trail" | "NeonRing" | "CoreFlash";
 type TextureKey = "Smoke" | "Impact" | "Spark" | "Beam" | "BeamAlt" | "Inferno" | "BaseplateStud";
 
 interface Layer {
-  name: string;
-  kind: LayerKind;
-  textureKey: TextureKey;
-  lightEmission: number;
-  lightInfluence: number;
-  brightness: number;
-  zOffset: number;
-  emitCount: number;
-  lifetime: number;
-  speed: number;
-  sizeStart: number;
-  sizeEnd: number;
-  rate: number;
+  name: string; kind: LayerKind; textureKey: TextureKey;
+  lightEmission: number; lightInfluence: number; brightness: number; zOffset: number;
+  emitCount: number; lifetime: number; speed: number; sizeStart: number; sizeEnd: number; rate: number;
 }
 interface Skill {
-  slot: Slot;
-  name: string;
-  effectType: string;
-  damage: number;
-  cooldown: number;
-  primaryColor: string;
-  secondaryColor: string;
-  layers: Layer[];
+  slot: Slot; name: string; effectType: string; damage: number; cooldown: number;
+  primaryColor: string; secondaryColor: string; layers: Layer[];
 }
-interface GenerateBody {
-  element: ElementName;
-  quality: Quality;
-  prompt?: string;
-}
+interface GenerateBody { element: ElementName; quality: Quality; prompt?: string; }
 
-const ELEMENTS: ElementName[] = ["EARTH", "FIRE", "ICE", "LIGHTNING", "VOID", "WATER", "WIND"];
-const QUALITIES: Quality[] = ["High", "Ultra", "Extreme"];
-const SLOTS: Slot[] = ["Z", "X", "C", "V", "B", "M2"];
-const KINDS: LayerKind[] = ["ParticleEmitter", "Beam", "Trail", "NeonRing", "CoreFlash"];
-const TEXTURES: TextureKey[] = ["Smoke", "Impact", "Spark", "Beam", "BeamAlt", "Inferno", "BaseplateStud"];
+const ELEMENTS: ElementName[] = [
+  "FIRE","ICE","LIGHTNING","WATER","WIND","EARTH","VOID","SOLAR","LUNAR","PLASMA","SHADOW",
+  "LIGHT","CRYSTAL","MAGMA","NATURE","BLOOD","GRAVITY","TIME","SPACE","SOUND","POISON",
+  "METAL","SAND","STORM","SPIRIT","ARCANE","ASTRAL","DRAGON","PHOENIX","FROST","CURSE","COSMIC"
+];
+const QUALITIES: Quality[] = ["High","Ultra","Extreme"];
+const SLOTS: Slot[] = ["Z","X","C","V","B","M2"];
+const KINDS: LayerKind[] = ["ParticleEmitter","Beam","Trail","NeonRing","CoreFlash"];
+const TEXTURES: TextureKey[] = ["Smoke","Impact","Spark","Beam","BeamAlt","Inferno","BaseplateStud"];
 const MODEL_HIGH = "@cf/meta/llama-3.1-8b-instruct";
 const MODEL_ULTRA = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const MODEL_EXTREME = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
@@ -62,22 +45,7 @@ const MAX_BODY_BYTES = 4096;
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX = 8;
 
-// Per-isolate guard. This is intentionally a best-effort burst limiter; use a Durable Object
-// or Cloudflare Rate Limiting binding for a strict account-wide quota across all isolates.
-const requestBuckets = new Map<string, { start: number; count: number }>();
-
-const PALETTES: Record<ElementName, [string, string]> = {
-  EARTH: ["#B87943", "#F2D19B"],
-  FIRE: ["#FF542E", "#FFD166"],
-  ICE: ["#66D9FF", "#E9FAFF"],
-  LIGHTNING: ["#B58CFF", "#F6F0FF"],
-  VOID: ["#542B87", "#D9B8FF"],
-  WATER: ["#238DFF", "#A8F2FF"],
-  WIND: ["#58DDB4", "#E1FFF5"],
-};
-
-
-const LAYER_JSON_SCHEMA = {
+const LAYER_SCHEMA = {
   type: "object",
   properties: {
     name: { type: "string", minLength: 1, maxLength: 64 },
@@ -94,20 +62,17 @@ const LAYER_JSON_SCHEMA = {
     sizeEnd: { type: "number", minimum: 0, maximum: 50 },
     rate: { type: "number", minimum: 0, maximum: 1000 },
   },
-  required: ["name", "kind", "textureKey", "lightEmission", "lightInfluence", "brightness", "zOffset", "emitCount", "lifetime", "speed", "sizeStart", "sizeEnd", "rate"],
+  required: ["name","kind","textureKey","lightEmission","lightInfluence","brightness","zOffset","emitCount","lifetime","speed","sizeStart","sizeEnd","rate"],
   additionalProperties: false,
 };
-
-const OUTPUT_JSON_SCHEMA = {
+const OUTPUT_SCHEMA = {
   type: "object",
   properties: {
     element: { type: "string", enum: ELEMENTS },
     style: { type: "string", enum: ["Anime Stylized"] },
     quality: { type: "string", enum: QUALITIES },
     skills: {
-      type: "array",
-      minItems: 6,
-      maxItems: 6,
+      type: "array", minItems: 6, maxItems: 6,
       items: {
         type: "object",
         properties: {
@@ -118,47 +83,17 @@ const OUTPUT_JSON_SCHEMA = {
           cooldown: { type: "number", minimum: 0.25, maximum: 120 },
           primaryColor: { type: "string", pattern: "^#[0-9A-Fa-f]{6}$" },
           secondaryColor: { type: "string", pattern: "^#[0-9A-Fa-f]{6}$" },
-          layers: { type: "array", minItems: 10, maxItems: 10, items: LAYER_JSON_SCHEMA },
+          layers: { type: "array", minItems: 10, maxItems: 10, items: LAYER_SCHEMA },
         },
-        required: ["slot", "name", "effectType", "damage", "cooldown", "primaryColor", "secondaryColor", "layers"],
+        required: ["slot","name","effectType","damage","cooldown","primaryColor","secondaryColor","layers"],
         additionalProperties: false,
       },
     },
   },
-  required: ["element", "style", "quality", "skills"],
+  required: ["element","style","quality","skills"],
   additionalProperties: false,
 };
-
-const RESPONSE_FORMAT = {
-  type: "json_schema",
-  json_schema: {
-    name: "aetherforge_magic_skill_pack",
-    strict: true,
-    schema: OUTPUT_JSON_SCHEMA,
-  },
-};
-
-const SLOT_DESIGNS: Array<{ slot: Slot; name: string; type: string; damage: number; cooldown: number }> = [
-  { slot: "Z", name: "Opening Pulse", type: "Projectile", damage: 18, cooldown: 4 },
-  { slot: "X", name: "Rising Breaker", type: "RisingBurst", damage: 24, cooldown: 7 },
-  { slot: "C", name: "Spiral Lance", type: "PiercingBeam", damage: 30, cooldown: 9 },
-  { slot: "V", name: "Dominion Field", type: "AreaField", damage: 34, cooldown: 12 },
-  { slot: "B", name: "Cataclysm", type: "ImpactDetonation", damage: 48, cooldown: 18 },
-  { slot: "M2", name: "Arcane Finale", type: "UltimateBurst", damage: 65, cooldown: 28 },
-];
-
-const LAYER_BLUEPRINTS: Array<{ name: string; kind: LayerKind; textureKey: TextureKey; emit: number; life: number; speed: number; start: number; end: number; rate: number }> = [
-  { name: "Ambient silhouette", kind: "ParticleEmitter", textureKey: "Smoke", emit: 8, life: 0.9, speed: 2, start: 3.2, end: 8.5, rate: 0 },
-  { name: "Primary energy body", kind: "ParticleEmitter", textureKey: "Inferno", emit: 12, life: 0.55, speed: 12, start: 2.4, end: 0.2, rate: 0 },
-  { name: "Inner hot core", kind: "CoreFlash", textureKey: "Impact", emit: 1, life: 0.22, speed: 0, start: 5.5, end: 0.1, rate: 0 },
-  { name: "Outer contour ring", kind: "NeonRing", textureKey: "Impact", emit: 1, life: 0.6, speed: 0, start: 2.2, end: 12, rate: 0 },
-  { name: "Directional streaks", kind: "Trail", textureKey: "BeamAlt", emit: 10, life: 0.42, speed: 18, start: 0.8, end: 0.05, rate: 0 },
-  { name: "Parallel energy line", kind: "Beam", textureKey: "Beam", emit: 1, life: 0.35, speed: 0, start: 1.4, end: 0.1, rate: 0 },
-  { name: "Secondary wisps", kind: "ParticleEmitter", textureKey: "Smoke", emit: 10, life: 0.8, speed: 5, start: 1.4, end: 4.8, rate: 0 },
-  { name: "Micro sparks", kind: "ParticleEmitter", textureKey: "Spark", emit: 18, life: 0.3, speed: 22, start: 0.45, end: 0.02, rate: 0 },
-  { name: "Impact fragments", kind: "ParticleEmitter", textureKey: "Impact", emit: 7, life: 0.5, speed: 14, start: 1.1, end: 0.1, rate: 0 },
-  { name: "Finishing flare", kind: "CoreFlash", textureKey: "Inferno", emit: 1, life: 0.3, speed: 0, start: 3.4, end: 0.05, rate: 0 },
-];
+const RESPONSE_FORMAT = { type: "json_schema", schema: OUTPUT_SCHEMA };
 
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
@@ -166,244 +101,214 @@ function json(data: unknown, status = 200): Response {
     headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
   });
 }
-
 function safeEqual(a: string, b: string): boolean {
   if (a.length !== b.length) return false;
   let diff = 0;
-  for (let i = 0; i < a.length; i += 1) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  for (let i=0;i<a.length;i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return diff === 0;
 }
-
-function isOneOf<T extends string>(value: unknown, values: readonly T[]): value is T {
+function oneOf<T extends string>(value: unknown, values: readonly T[]): value is T {
   return typeof value === "string" && values.includes(value as T);
 }
-
 function clamp(value: unknown, min: number, max: number, fallback: number): number {
-  const numberValue = typeof value === "number" ? value : Number(value);
-  return Number.isFinite(numberValue) ? Math.max(min, Math.min(max, numberValue)) : fallback;
+  const n = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(n) ? Math.max(min, Math.min(max,n)) : fallback;
 }
-
-function cleanText(value: unknown, fallback: string, max = 48): string {
+function cleanText(value: unknown, fallback: string, max: number): string {
   if (typeof value !== "string") return fallback;
-  const cleaned = value.replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, max);
-  return cleaned || fallback;
+  const s = value.replace(/[\u0000-\u001f<>]/g,"").trim().slice(0,max);
+  return s || fallback;
 }
-
-function rateAllowed(ip: string, now: number): boolean {
-  const current = requestBuckets.get(ip);
-  if (!current || now - current.start >= RATE_WINDOW_MS) {
-    requestBuckets.set(ip, { start: now, count: 1 });
-    if (requestBuckets.size > 1000) {
-      for (const [key, value] of requestBuckets) {
-        if (now - value.start >= RATE_WINDOW_MS) requestBuckets.delete(key);
-      }
-    }
-    return true;
-  }
-  if (current.count >= RATE_MAX) return false;
-  current.count += 1;
-  return true;
+function hash(text: string): number {
+  let h = 2166136261;
+  for (let i=0;i<text.length;i++) h = Math.imul(h ^ text.charCodeAt(i),16777619);
+  return h >>> 0;
 }
-
-function fallbackLayer(element: ElementName, skillIndex: number, layerIndex: number, quality: Quality): Layer {
-  const base = LAYER_BLUEPRINTS[layerIndex];
-  const scale = quality === "High" ? 0.82 : quality === "Extreme" ? 1.22 : 1;
-  const elementTexture: TextureKey = element === "FIRE" ? "Inferno" : element === "ICE" ? "BeamAlt" : element === "LIGHTNING" ? "Beam" : element === "EARTH" ? "Impact" : element === "WATER" ? "Smoke" : element === "WIND" ? "Spark" : "BeamAlt";
-  const textureKey = layerIndex === 0 || layerIndex === 6 ? (element === "VOID" ? "BeamAlt" : base.textureKey) : layerIndex === 1 || layerIndex === 9 ? elementTexture : base.textureKey;
+function seeded(seed: number, offset: number, min: number, max: number): number {
+  let x = (seed + Math.imul(offset + 1, 0x9e3779b1)) >>> 0;
+  x ^= x >>> 16; x = Math.imul(x,0x7feb352d); x ^= x >>> 15; x = Math.imul(x,0x846ca68b); x ^= x >>> 16;
+  return min + ((x >>> 0) / 4294967295) * (max-min);
+}
+function fallbackTexture(element: ElementName, kind: LayerKind, index: number): TextureKey {
+  if (kind === "Beam") return index % 2 ? "BeamAlt" : "Beam";
+  if (kind === "Trail") return index % 2 ? "Spark" : "BeamAlt";
+  if (kind === "NeonRing" || kind === "CoreFlash") return "Impact";
+  if (element === "FIRE" || element === "MAGMA" || element === "PHOENIX" || element === "DRAGON") return index % 3 ? "Spark" : "Inferno";
+  if (element === "ICE" || element === "FROST" || element === "CRYSTAL") return index % 2 ? "BeamAlt" : "Impact";
+  if (element === "WATER" || element === "NATURE" || element === "POISON") return index % 2 ? "Smoke" : "Spark";
+  if (element === "VOID" || element === "SHADOW" || element === "CURSE" || element === "COSMIC") return index % 2 ? "BeamAlt" : "Smoke";
+  return index % 2 ? "Spark" : "Impact";
+}
+function repairLayer(raw: unknown, element: ElementName, quality: Quality, prompt: string, slot: Slot, index: number): Layer {
+  const seed = hash(element + "|" + quality + "|" + prompt + "|" + slot + "|" + index);
+  const v = raw && typeof raw === "object" ? raw as Record<string,unknown> : {};
+  const kind = oneOf(v.kind,KINDS) ? v.kind : KINDS[seed % KINDS.length];
+  const textureKey = oneOf(v.textureKey,TEXTURES) && v.textureKey !== "BaseplateStud"
+    ? v.textureKey : fallbackTexture(element,kind,index);
+  const q = quality === "High" ? 0.88 : quality === "Extreme" ? 1.28 : 1;
   return {
-    name: base.name,
-    kind: base.kind,
-    textureKey,
-    lightEmission: clamp(0.65 + (layerIndex % 4) * 0.08, 0, 1, 0.8),
-    lightInfluence: clamp(0.1 + (layerIndex % 3) * 0.12, 0, 1, 0.2),
-    brightness: clamp(1.1 + (skillIndex * 0.12) + (layerIndex % 3) * 0.18, 0.1, 8, 1.5),
-    zOffset: (layerIndex - 4) * 0.08,
-    emitCount: Math.max(1, Math.round(base.emit * scale)),
-    lifetime: clamp(base.life * (skillIndex === 5 ? 1.18 : 1), 0.05, 10, 0.5),
-    speed: clamp(base.speed * (skillIndex === 0 ? 0.85 : 1 + skillIndex * 0.06), 0, 100, 5),
-    sizeStart: clamp(base.start * scale, 0, 50, 1),
-    sizeEnd: clamp(base.end * scale, 0, 50, 0.1),
-    rate: base.rate,
-  };
-}
-
-function deterministicFallback(element: ElementName, quality: Quality) {
-  const [primaryColor, secondaryColor] = PALETTES[element];
-  return {
-    element,
-    style: "Anime Stylized" as const,
-    quality,
-    skills: SLOT_DESIGNS.map((design, skillIndex) => ({
-      slot: design.slot,
-      name: design.name,
-      effectType: design.type,
-      damage: design.damage,
-      cooldown: design.cooldown,
-      layers: LAYER_BLUEPRINTS.map((_, layerIndex) => fallbackLayer(element, skillIndex, layerIndex, quality)),
-      primaryColor,
-      secondaryColor,
-    })),
-  };
-}
-
-function extractModelObject(result: unknown): unknown {
-  if (result && typeof result === "object") {
-    const record = result as Record<string, unknown>;
-    if (record.response && typeof record.response === "object") return record.response;
-    if (record.response && typeof record.response === "string") {
-      const content = record.response.replace(/^\s*```(?:json)?\s*/i, "").replace(/\s*```\s*$/, "");
-      return JSON.parse(content);
-    }
-    const choices = record.choices;
-    if (Array.isArray(choices) && choices[0] && typeof choices[0] === "object") {
-      const message = (choices[0] as Record<string, unknown>).message as Record<string, unknown> | undefined;
-      const content = message?.content;
-      if (typeof content === "string") return JSON.parse(content.replace(/^\s*```(?:json)?/i, "").replace(/```\s*$/, ""));
-    }
-    if (record.skills) return record;
-  }
-  if (typeof result === "string") return JSON.parse(result);
-  throw new Error("AI response did not contain JSON");
-}
-
-function normalizeLayer(raw: unknown, fallback: Layer): Layer {
-  if (!raw || typeof raw !== "object") return fallback;
-  const value = raw as Record<string, unknown>;
-  const textureKey = isOneOf(value.textureKey, TEXTURES) ? value.textureKey : fallback.textureKey;
-  const kind = isOneOf(value.kind, KINDS) ? value.kind : fallback.kind;
-  return {
-    name: cleanText(value.name, fallback.name, 64),
+    name: cleanText(v.name, element + " " + slot + " Detail " + index,64),
     kind,
     textureKey,
-    lightEmission: clamp(value.lightEmission, 0, 1, fallback.lightEmission),
-    lightInfluence: clamp(value.lightInfluence, 0, 1, fallback.lightInfluence),
-    brightness: clamp(value.brightness, 0.1, 8, fallback.brightness),
-    zOffset: clamp(value.zOffset, -10, 10, fallback.zOffset),
-    emitCount: Math.max(1, Math.round(clamp(value.emitCount, 1, 100, fallback.emitCount))),
-    lifetime: clamp(value.lifetime, 0.05, 10, fallback.lifetime),
-    speed: clamp(value.speed, 0, 100, fallback.speed),
-    sizeStart: clamp(value.sizeStart, 0, 50, fallback.sizeStart),
-    sizeEnd: clamp(value.sizeEnd, 0, 50, fallback.sizeEnd),
-    rate: clamp(value.rate, 0, 1000, fallback.rate),
+    lightEmission: clamp(v.lightEmission,0,1,seeded(seed,1,0.65,1)),
+    lightInfluence: clamp(v.lightInfluence,0,1,seeded(seed,2,0,0.25)),
+    brightness: clamp(v.brightness,0.1,8,seeded(seed,3,2.5,7.5)),
+    zOffset: clamp(v.zOffset,-10,10,seeded(seed,4,-1.5,1.5)),
+    emitCount: Math.max(1,Math.round(clamp(v.emitCount,1,100,seeded(seed,5,5,28)))),
+    lifetime: clamp(v.lifetime,0.05,10,seeded(seed,6,0.25,1.25)),
+    speed: clamp(v.speed,0,100,seeded(seed,7,kind === "CoreFlash" || kind === "NeonRing" ? 0 : 4,kind === "CoreFlash" || kind === "NeonRing" ? 0 : 42)),
+    sizeStart: clamp(v.sizeStart,0,50,seeded(seed,8,1,9)*q),
+    sizeEnd: clamp(v.sizeEnd,0,50,seeded(seed,9,0.05,2.5)*q),
+    rate: clamp(v.rate,0,1000,0),
   };
 }
-
-function normalizeModel(raw: unknown, element: ElementName, quality: Quality) {
-  const fallback = deterministicFallback(element, quality);
-  if (!raw || typeof raw !== "object") return fallback;
-  const root = raw as Record<string, unknown>;
-  if (!Array.isArray(root.skills)) return fallback;
-  const incoming = root.skills as unknown[];
-  const skills = fallback.skills.map((baseSkill, index) => {
-    const found = incoming.find((entry) => entry && typeof entry === "object" && (entry as Record<string, unknown>).slot === baseSkill.slot);
-    if (!found || typeof found !== "object") return baseSkill;
-    const item = found as Record<string, unknown>;
-    const rawLayers = Array.isArray(item.layers) ? item.layers : [];
-    const layers = LAYER_BLUEPRINTS.map((_, layerIndex) => normalizeLayer(rawLayers[layerIndex], baseSkill.layers[layerIndex]));
-    const primaryColor = typeof item.primaryColor === "string" && /^#[0-9a-fA-F]{6}$/.test(item.primaryColor) ? item.primaryColor : baseSkill.primaryColor;
-    const secondaryColor = typeof item.secondaryColor === "string" && /^#[0-9a-fA-F]{6}$/.test(item.secondaryColor) ? item.secondaryColor : baseSkill.secondaryColor;
-    return {
-      slot: baseSkill.slot,
-      name: cleanText(item.name, baseSkill.name, 48),
-      effectType: cleanText(item.effectType, baseSkill.effectType, 40),
-      damage: clamp(item.damage, 0, 500, baseSkill.damage),
-      cooldown: clamp(item.cooldown, 0.25, 120, baseSkill.cooldown),
-      primaryColor,
-      secondaryColor,
-      layers,
-    };
-  });
-  return { element, style: "Anime Stylized" as const, quality, skills };
+function extractObject(result: unknown): unknown {
+  if (result && typeof result === "object") {
+    const r = result as Record<string,unknown>;
+    if (r.response && typeof r.response === "object") return r.response;
+    if (typeof r.response === "string") return JSON.parse(r.response.replace(/^\s*```(?:json)?\s*/i,"").replace(/\s*```\s*$/,""));
+    const choices = r.choices;
+    if (Array.isArray(choices) && choices[0] && typeof choices[0] === "object") {
+      const msg = (choices[0] as Record<string,unknown>).message as Record<string,unknown> | undefined;
+      if (typeof msg?.content === "string") return JSON.parse(msg.content.replace(/^\s*```(?:json)?\s*/i,"").replace(/\s*```\s*$/,""));
+    }
+    if (r.skills) return r;
+  }
+  if (typeof result === "string") return JSON.parse(result);
+  throw new Error("Workers AI returned no JSON object");
 }
-
-function systemPrompt(element: ElementName, quality: Quality, userPrompt: string): string {
+function normalizeModel(raw: unknown, element: ElementName, quality: Quality, prompt: string) {
+  if (!raw || typeof raw !== "object") throw new Error("AI response is not an object");
+  const root = raw as Record<string,unknown>;
+  if (!Array.isArray(root.skills) || root.skills.length !== 6) throw new Error("AI must return six skills");
+  const incoming = root.skills as unknown[];
+  const used = new Set<string>();
+  const normalized: Skill[] = [];
+  for (const slot of SLOTS) {
+    const item = incoming.find(x => x && typeof x === "object" && (x as Record<string,unknown>).slot === slot) as Record<string,unknown> | undefined;
+    if (!item) throw new Error("AI omitted skill slot " + slot);
+    if (typeof item.layers !== "object" || !Array.isArray(item.layers) || item.layers.length !== 10) {
+      throw new Error("AI skill " + slot + " must contain ten original layers");
+    }
+    const baseName = cleanText(item.name,element + " " + slot + " Technique",48);
+    const name = used.has(baseName.toLowerCase()) ? baseName + " " + slot : baseName;
+    used.add(name.toLowerCase());
+    const layers = item.layers.map((layer,index)=>repairLayer(layer,element,quality,prompt,slot,index+1));
+    const signature = layers.map(l=>l.kind+":"+l.textureKey+":"+Math.round(l.emitCount/3)).join("|");
+    if (normalized.some(s=>s.layers.map(l=>l.kind+":"+l.textureKey+":"+Math.round(l.emitCount/3)).join("|")===signature)) {
+      throw new Error("AI returned duplicate VFX structures; retry for a distinct skill set");
+    }
+    normalized.push({
+      slot, name,
+      effectType: cleanText(item.effectType,"Original "+element+" Form",40),
+      damage: clamp(item.damage,0,500,20),
+      cooldown: clamp(item.cooldown,0.25,120,5),
+      primaryColor: typeof item.primaryColor==="string" && /^#[0-9a-fA-F]{6}$/.test(item.primaryColor) ? item.primaryColor : "#FFFFFF",
+      secondaryColor: typeof item.secondaryColor==="string" && /^#[0-9a-fA-F]{6}$/.test(item.secondaryColor) ? item.secondaryColor : "#B9C7FF",
+      layers,
+    });
+  }
+  return { element, style:"Anime Stylized" as const, quality, skills:normalized, provider:"Cloudflare Workers AI" };
+}
+function systemPrompt(body: GenerateBody): string {
   return [
-    "You are AetherForge Magic Lab, a senior anime-stylized Roblox VFX designer.",
-    "Return one valid JSON object only. No markdown and no explanation.",
-    "Generate exactly six unique skills in slots Z, X, C, V, B, M2, in that order.",
-    "Every skill must have exactly ten meaningful visual layers, ordered from atmosphere to finishing accent.",
-    "VFX ONLY: no sounds, no animations, no scripts, no gameplay logic. Use only 2D ParticleEmitter, Beam, Trail, NeonRing and CoreFlash layer kinds.",
-    "Keep one cohesive Anime Stylized art direction and one coherent elemental palette across all six skills.",
-    "Use only these textureKey values: Smoke, Impact, Spark, Beam, BeamAlt, Inferno, BaseplateStud. Never return asset IDs.",
-    "Every layer must include every numeric field. emitCount must be an integer from 1 to 100; never use zero. Keep all numeric values within normal Roblox ranges.",
-    "Use hex colors such as #FF6A22. Make each skill visually distinct, not six recolors of the same effect.",
-    "The required JSON shape is {element,style,quality,skills:[{slot,name,effectType,damage,cooldown,primaryColor,secondaryColor,layers:[{name,kind,textureKey,lightEmission,lightInfluence,brightness,zOffset,emitCount,lifetime,speed,sizeStart,sizeEnd,rate}]}]}.",
-    "element must be " + element + "; style must be Anime Stylized; quality must be " + quality + ".",
-    "Quality level: " + quality + ".",
-    "User design brief: " + userPrompt,
+    "You are the principal VFX technical artist and procedural spell designer for AetherForge Magic Lab.",
+    "Design original Roblox VFX from the user's brief. This is not a library lookup and not a template recolor task.",
+    "Return one JSON object only, matching the supplied JSON Schema. No markdown.",
+    "Generate exactly six independently designed skills in slot order Z, X, C, V, B, M2. Each must have exactly ten original visual layers.",
+    "Every skill must have a different silhouette, motion language, spatial layout, timing rhythm, and layer composition. Do not reuse the same layer sequence, counts, or effectType. Do not merely recolor another skill.",
+    "Think through each skill as a designed visual event: anticipation, main shape, directional motion, secondary motion, energy contour, fragments, atmosphere, impact, residual particles, final accent. Choose and arrange those roles differently per skill; these are design considerations, not fixed layer presets.",
+    "Use only these layer kinds: ParticleEmitter, Beam, Trail, NeonRing, CoreFlash. All output is VFX only. Never create sound, animation, UI, gameplay code, damage scripts, or 3D mesh models.",
+    "Use only verified texture keys: Smoke, Impact, Spark, Beam, BeamAlt, Inferno, BaseplateStud. Never output raw asset IDs. Prefer not to use BaseplateStud as a particle sprite.",
+    "Each layer must define all fields. emitCount must be an integer >= 1; never output Emit(0). Keep numeric values in the schema ranges.",
+    "Use detailed, specific layer names and meaningful numeric differences. Keep the visual style consistently Anime Stylized: sharp readable silhouettes, layered glow, crisp high-contrast cores, controlled particles, intentional negative space, cohesive elemental palette.",
+    "The selected element is "+body.element+". Its elemental identity must be unmistakable in the physics and shapes, not just color.",
+    "The 32 supported elements are: "+ELEMENTS.join(", ")+".",
+    "Quality "+body.quality+": "+(body.quality==="High"?"clean efficient composition, moderate particle density":body.quality==="Ultra"?"dense multi-pass composition, refined motion and strong silhouettes":"extreme detail, carefully layered micro-particles, multiple spatial planes, premium anime impact design")+".",
+    "Slot intent is loose guidance only: Z quick signature technique, X directional/cleaving technique, C sustained field or control technique, V defensive or spatial technique, B large construct or multi-stage technique, M2 ultimate. Invent a distinct visual concept for each.",
+    "Element: "+body.element+". Quality: "+body.quality+". User brief: "+(body.prompt||"Invent a coherent six-skill moveset for this element."),
   ].join("\n");
 }
-
 async function generate(env: Env, body: GenerateBody) {
-  const fallback = deterministicFallback(body.element, body.quality);
-  try {
-    const model = body.quality === "High" ? (env.AI_MODEL_HIGH || MODEL_HIGH) : body.quality === "Extreme" ? (env.AI_MODEL_EXTREME || MODEL_EXTREME) : (env.AI_MODEL_ULTRA || MODEL_ULTRA);
-    const result = await env.AI.run(model, {
-      messages: [
-        { role: "system", content: systemPrompt(body.element, body.quality, body.prompt || "Create six distinct elemental combat VFX skills.") },
-        { role: "user", content: "Create the complete skill set now. Output JSON only." },
-      ],
-      response_format: RESPONSE_FORMAT,
-      max_tokens: body.quality === "Extreme" ? 7000 : body.quality === "Ultra" ? 6000 : 4500,
-      temperature: 0.75,
-    });
-    const parsed = extractModelObject(result);
-    return normalizeModel(parsed, body.element, body.quality);
-  } catch {
-    return fallback;
+  if (!env.AI) throw new Error("Workers AI binding is not configured");
+  const model = body.quality==="High" ? (env.AI_MODEL_HIGH||MODEL_HIGH) :
+    body.quality==="Extreme" ? (env.AI_MODEL_EXTREME||MODEL_EXTREME) : (env.AI_MODEL_ULTRA||MODEL_ULTRA);
+  const result = await env.AI.run(model,{
+    messages:[
+      {role:"system",content:systemPrompt(body)},
+      {role:"user",content:"Create the six original VFX skills now. Make every skill structurally unique. Return only schema-valid JSON."}
+    ],
+    response_format: RESPONSE_FORMAT,
+    max_tokens: body.quality==="Extreme" ? 8192 : body.quality==="Ultra" ? 7000 : 5200,
+    temperature: 0.92,
+  });
+  return normalizeModel(extractObject(result),body.element,body.quality,body.prompt||"");
+}
+async function rateAllowed(env: Env, ip: string): Promise<boolean> {
+  if (!env.JOBS) return true;
+  const stub = env.JOBS.get(env.JOBS.idFromName("rate:" + ip));
+  const response = await stub.fetch("https://aetherforge-jobs/rate",{method:"POST"});
+  if (!response.ok) return false;
+  const data = await response.json() as { allowed?: boolean };
+  return data.allowed === true;
+}
+
+export class VFXJobs {
+  private state: DurableObjectState;
+  constructor(state: DurableObjectState, _env: Env) { this.state = state; }
+  async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    if (request.method !== "POST" || url.pathname !== "/rate") return json({error:"Not found"},404);
+    const now = Date.now();
+    const current = await this.state.storage.get<{start:number;count:number}>("rate");
+    if (!current || now-current.start >= RATE_WINDOW_MS) {
+      await this.state.storage.put("rate",{start:now,count:1});
+      return json({allowed:true});
+    }
+    if (current.count >= RATE_MAX) return json({allowed:false},429);
+    await this.state.storage.put("rate",{start:current.start,count:current.count+1});
+    return json({allowed:true});
   }
 }
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
-    if (url.pathname.startsWith("/v1/")) return legacyWorker.fetch(request, env);
-    if (request.method === "GET" && url.pathname === "/health") {
-      return json({ ok: true, status: "ok", service: "aetherforge-ai", provider: "Cloudflare Workers AI", configured: Boolean(env.AI), models: { High: env.AI_MODEL_HIGH || MODEL_HIGH, Ultra: env.AI_MODEL_ULTRA || MODEL_ULTRA, Extreme: env.AI_MODEL_EXTREME || MODEL_EXTREME }, aiBinding: Boolean(env.AI), time: new Date().toISOString() });
+    if (request.method==="GET" && url.pathname==="/health") {
+      return json({status:"ok",service:"AetherForge Magic Lab",provider:"Cloudflare Workers AI",models:{
+        High:env.AI_MODEL_HIGH||MODEL_HIGH,Ultra:env.AI_MODEL_ULTRA||MODEL_ULTRA,Extreme:env.AI_MODEL_EXTREME||MODEL_EXTREME
+      },supportedElements:ELEMENTS.length,aiBinding:Boolean(env.AI),durableRateLimit:Boolean(env.JOBS)});
     }
-    if (request.method === "OPTIONS") return new Response(null, { status: 204 });
-    if (request.method !== "POST" || url.pathname !== "/generate-skill") {
-      return json({ error: "Not found" }, 404);
-    }
-
-    const auth = request.headers.get("Authorization") || "";
+    if (request.method==="OPTIONS") return new Response(null,{status:204});
+    if (request.method!=="POST" || url.pathname!=="/generate-skill") return json({error:"Not found"},404);
+    const auth = request.headers.get("Authorization")||"";
     const supplied = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
-    if (!env.AETHERFORGE_SECRET || !supplied || !safeEqual(supplied, env.AETHERFORGE_SECRET)) {
-      return json({ error: "Unauthorized" }, 401);
-    }
-
-    const lengthHeader = Number(request.headers.get("Content-Length") || 0);
-    if (lengthHeader > MAX_BODY_BYTES) return json({ error: "Request body too large" }, 413);
-    const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-    if (!rateAllowed(ip, Date.now())) return json({ error: "Rate limit exceeded. Try again in one minute." }, 429);
-
-    let rawBody: string;
+    if (!env.AETHERFORGE_SECRET || !supplied || !safeEqual(supplied,env.AETHERFORGE_SECRET)) return json({error:"Unauthorized"},401);
+    const len = Number(request.headers.get("Content-Length")||0);
+    if (len>MAX_BODY_BYTES) return json({error:"Request body too large"},413);
+    const ip = request.headers.get("CF-Connecting-IP")||"unknown";
     try {
-      rawBody = await request.text();
-    } catch {
-      return json({ error: "Could not read request body" }, 400);
-    }
-    if (new TextEncoder().encode(rawBody).byteLength > MAX_BODY_BYTES) return json({ error: "Request body too large" }, 413);
-
+      if (!await rateAllowed(env,ip)) return json({error:"Rate limit exceeded"},429);
+    } catch { return json({error:"Rate limiter unavailable"},503); }
+    let raw: string;
+    try { raw=await request.text(); } catch { return json({error:"Could not read request"},400); }
+    if (new TextEncoder().encode(raw).byteLength>MAX_BODY_BYTES) return json({error:"Request body too large"},413);
     let input: unknown;
+    try { input=JSON.parse(raw); } catch { return json({error:"Invalid JSON"},400); }
+    if (!input || typeof input!=="object") return json({error:"Expected JSON object"},400);
+    const body=input as Record<string,unknown>;
+    if (!oneOf(body.element,ELEMENTS)) return json({error:"Invalid element",allowed:ELEMENTS},400);
+    if (!oneOf(body.quality,QUALITIES)) return json({error:"Invalid quality",allowed:QUALITIES},400);
+    if (body.prompt!==undefined && (typeof body.prompt!=="string" || body.prompt.length>1200)) return json({error:"prompt must be a string up to 1200 characters"},400);
+    const requestBody: GenerateBody = {
+      element:body.element, quality:body.quality,
+      prompt:typeof body.prompt==="string" ? body.prompt.replace(/[\u0000-\u001f]/g," ").trim() : undefined,
+    };
     try {
-      input = JSON.parse(rawBody);
-    } catch {
-      return json({ error: "Body must be valid JSON" }, 400);
+      const result=await generate(env,requestBody);
+      return json(result);
+    } catch (error) {
+      return json({error:"Workers AI generation failed; use the Roblox procedural fallback",detail:String(error).slice(0,500),provider:"Cloudflare Workers AI"},502);
     }
-    if (!input || typeof input !== "object") return json({ error: "Body must be a JSON object" }, 400);
-    const body = input as Record<string, unknown>;
-    if (!isOneOf(body.element, ELEMENTS)) return json({ error: "Invalid element", allowed: ELEMENTS }, 400);
-    if (!isOneOf(body.quality, QUALITIES)) return json({ error: "Invalid quality", allowed: QUALITIES }, 400);
-    if (body.prompt !== undefined && (typeof body.prompt !== "string" || body.prompt.length > 1200)) {
-      return json({ error: "prompt must be a string up to 1200 characters" }, 400);
-    }
-
-    const result = await generate(env, {
-      element: body.element,
-      quality: body.quality,
-      prompt: typeof body.prompt === "string" ? body.prompt.replace(/[\u0000-\u001f]/g, " ").trim() : undefined,
-    });
-    return json(result);
-  },
+  }
 };
