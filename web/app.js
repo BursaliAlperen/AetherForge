@@ -1,214 +1,148 @@
-const $ = (id) => document.getElementById(id);
-let element = "Flame";
-let output = "";
-
-$("elements").addEventListener("click", (event) => {
-  const button = event.target.closest("[data-el]");
-  if (!button) return;
-  element = button.dataset.el;
-  document.querySelectorAll("[data-el]").forEach((item) => item.classList.toggle("active", item === button));
-});
-
-const DATA = {
-  Flame: {names:["Flame Rain","Inferno Pillar","Blazing Spear","Solar Detonation","Phoenix Break"],a:[255,91,28],b:[255,196,65],dark:[65,18,8]},
-  Ice: {names:["Glacier Rain","Frost Pillar","Crystal Lance","Absolute Nova","Shatter Storm"],a:[80,190,255],b:[220,250,255],dark:[15,55,105]},
-  Water: {names:["Tidal Rain","Aqua Pillar","Riptide Lance","Ocean Burst","Leviathan Surge"],a:[25,125,255],b:[100,235,255],dark:[8,35,100]},
-  Electric: {names:["Thunder Rain","Volt Pillar","Raijin Spear","Storm Nova","Skybreaker"],a:[255,220,55],b:[190,245,255],dark:[65,45,10]},
-  Wind: {names:["Cyclone Rain","Tempest Pillar","Gale Spear","Sky Nova","Hurricane Break"],a:[85,225,175],b:[220,255,240],dark:[20,75,65]},
-  Shadow: {names:["Umbral Rain","Abyss Pillar","Night Fang","Eclipse Nova","Void Break"],a:[105,65,170],b:[210,100,240],dark:[22,10,45]},
-  Light: {names:["Radiant Rain","Halo Pillar","Dawn Spear","Heaven Nova","Divine Break"],a:[255,225,125],b:[255,255,235],dark:[115,75,20]}
+const $ = id => document.getElementById(id);
+const TEXTURES=[
+ {id:"7435090396",name:"Volcanic Smoke",role:"Smoke / ash"},
+ {id:"104640407878363",name:"Impact Burst",role:"Impact / explosion"},
+ {id:"7483882144",name:"Embers & Sparks",role:"Spark / ember"},
+ {id:"7382246703",name:"Energy Beam",role:"Beam / streak"},
+ {id:"10418703650",name:"Rotating Inferno",role:"Spiral / flame"}
+];
+const DATA={
+ Flame:{names:["Flame Rain","Inferno Pillar","Blazing Spear","Solar Detonation","Phoenix Break"],a:[255,91,28],b:[255,196,65],dark:[65,18,8]},
+ Ice:{names:["Glacier Rain","Frost Pillar","Crystal Lance","Absolute Nova","Shatter Storm"],a:[80,190,255],b:[220,250,255],dark:[15,55,105]},
+ Water:{names:["Tidal Rain","Aqua Pillar","Riptide Lance","Ocean Burst","Leviathan Surge"],a:[25,125,255],b:[100,235,255],dark:[8,35,100]},
+ Electric:{names:["Thunder Rain","Volt Pillar","Raijin Spear","Storm Nova","Skybreaker"],a:[255,220,55],b:[190,245,255],dark:[65,45,10]},
+ Wind:{names:["Cyclone Rain","Tempest Pillar","Gale Spear","Sky Nova","Hurricane Break"],a:[85,225,175],b:[220,255,240],dark:[20,75,65]},
+ Shadow:{names:["Umbral Rain","Abyss Pillar","Night Fang","Eclipse Nova","Void Break"],a:[105,65,170],b:[210,100,240],dark:[22,10,45]},
+ Light:{names:["Radiant Rain","Halo Pillar","Dawn Spear","Heaven Nova","Divine Break"],a:[255,225,125],b:[255,255,235],dark:[115,75,20]}
 };
-
-function makeModule(concept, count, profile, texture) {
-  const d = DATA[element];
-  const rgbA = d.a.join(", ");
-  const rgbB = d.b.join(", ");
-  const rgbDark = d.dark.join(", ");
-  const skillTypes = ["Rain","Pillar","Spear","Nova","Phoenix"];
-  const cooldowns = [7,10,8,14,18];
-  const radii = [15,12,10,22,26];
-  const heights = [24,34,16,12,30];
-  const rows = d.names.slice(0,count).map((name,i) =>
-    '    ["Skill'+(i+1)+'"] = {Name="'+name+'", Type="'+skillTypes[i]+'", Cooldown='+cooldowns[i]+', Radius='+radii[i]+', Height='+heights[i]+'},'
-  ).join("\n");
-
-  const L = [
-'-- AETHERFORGE | '+element.toUpperCase()+' 3D VFX MODULE',
-'-- Concept: '+concept,
-'-- Profile: '+profile,
-'-- Single copy-ready ModuleScript. Creates real 3D Roblox Instances.',
-'-- Usage: local VFX = require(path.To.Module); VFX.Cast("Skill1", workspace.Part.Position)',
-'-- Visuals only: implement damage and hit validation separately on the server.',
-'',
-'local TweenService = game:GetService("TweenService")',
-'local Debris = game:GetService("Debris")',
-'local VFX = {}',
-'',
-'local CONFIG = {',
-'  Primary = Color3.fromRGB('+rgbA+'),',
-'  Secondary = Color3.fromRGB('+rgbB+'),',
-'  Dark = Color3.fromRGB('+rgbDark+'),',
-'  TextureOverride = "'+texture+'",',
-'  Profile = "'+profile+'",',
-'  ParticleScale = '+(profile === "Optimized" ? "0.65" : profile === "High" ? "1.3" : "1")+',
-'  Skills = {',
-rows,
-'  },',
-'}',
-'',
-'local function makePart(parent, name, size, cf, color, material, transparency, shape)',
-'  local p = Instance.new("Part")',
-'  p.Name, p.Size, p.CFrame = name, size, cf',
-'  p.Color, p.Material = color, material or Enum.Material.Neon',
-'  p.Transparency = transparency or 0',
-'  p.Anchored = true',
-'  p.CanCollide, p.CanTouch, p.CanQuery = false, false, false',
-'  p.CastShadow = false',
-'  if shape then p.Shape = shape end',
-'  p.Parent = parent',
-'  return p',
-'end',
-'',
-'local function tween(p, duration, props, style)',
-'  local t = TweenService:Create(p, TweenInfo.new(duration, style or Enum.EasingStyle.Quad, Enum.EasingDirection.Out), props)',
-'  t:Play()',
-'  return t',
-'end',
-'',
-'local function emitter(parent, name, texture, color, size, life, speed, spread)',
-'  local e = Instance.new("ParticleEmitter")',
-'  e.Name, e.Texture = name, (CONFIG.TextureOverride ~= "" and CONFIG.TextureOverride or texture)',
-'  e.Color = ColorSequence.new(color, CONFIG.Secondary)',
-'  e.LightEmission, e.LightInfluence = 1, 0',
-'  e.Size = size',
-'  e.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0,0.05),NumberSequenceKeypoint.new(0.65,0.25),NumberSequenceKeypoint.new(1,1)})',
-'  e.Lifetime, e.Speed = life, speed',
-'  e.Rate = 0',
-'  e.Rotation, e.RotSpeed = NumberRange.new(-180,180), NumberRange.new(-140,140)',
-'  e.SpreadAngle = Vector2.new(spread,spread)',
-'  e.EmissionDirection = Enum.NormalId.Top',
-'  e.Orientation = Enum.ParticleOrientation.FacingCamera',
-'  e.Parent = parent',
-'  return e',
-'end',
-'',
-'local function groundRing(parent, pos, radius, color)',
-'  local ring = makePart(parent,"3D_Ground_Ring",Vector3.new(0.3,radius*2,radius*2),CFrame.new(pos)*CFrame.Angles(0,0,math.rad(90)),color,Enum.Material.Neon,0.12,Enum.PartType.Cylinder)',
-'  tween(ring,0.55,{Size=Vector3.new(0.12,radius*2.5,radius*2.5),Transparency=1})',
-'  Debris:AddItem(ring,0.7)',
-'end',
-'',
-'local function energyBeam(parent,fromPos,toPos)',
-'  local fromPart=makePart(parent,"Beam_Origin",Vector3.one,CFrame.new(fromPos),CONFIG.Primary,Enum.Material.SmoothPlastic,1)',
-'  local toPart=makePart(parent,"Beam_Target",Vector3.one,CFrame.new(toPos),CONFIG.Secondary,Enum.Material.SmoothPlastic,1)',
-'  local a0=Instance.new("Attachment"); a0.Parent=fromPart',
-'  local a1=Instance.new("Attachment"); a1.Parent=toPart',
-'  local beam=Instance.new("Beam")',
-'  beam.Name="3D_Energy_Beam"; beam.Attachment0=a0; beam.Attachment1=a1',
-'  beam.Color=ColorSequence.new(CONFIG.Primary,CONFIG.Secondary)',
-'  beam.LightEmission=1; beam.LightInfluence=0; beam.FaceCamera=true',
-'  beam.Width0=2.6; beam.Width1=0.15; beam.CurveSize0=2; beam.CurveSize1=-2',
-'  beam.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0.05),NumberSequenceKeypoint.new(1,1)})',
-'  beam.Parent=parent',
-'  Debris:AddItem(fromPart,0.55); Debris:AddItem(toPart,0.55)',
-'end',
-''
-'local function pillar(parent,pos,height,radius)',
-'  local core = makePart(parent,"3D_Element_Pillar",Vector3.new(radius,2,radius),CFrame.new(pos+Vector3.new(0,1,0))*CFrame.Angles(0,0,math.rad(90)),CONFIG.Primary,Enum.Material.Neon,0.08,Enum.PartType.Cylinder)',
-'  tween(core,0.4,{Size=Vector3.new(radius*0.7,height,radius*0.7),CFrame=CFrame.new(pos+Vector3.new(0,height/2,0))},Enum.EasingStyle.Back)',
-'  task.delay(0.45,function() if core.Parent then tween(core,0.55,{Transparency=1,Size=Vector3.new(0.1,height*1.2,0.1)}) end end)',
-'  for i=1,3 do',
-'    local r=makePart(parent,"3D_Rotating_Ring",Vector3.new(0.22,radius*(1.5+i*0.2),radius*(1.5+i*0.2)),CFrame.new(pos+Vector3.new(0,height*i/4,0))*CFrame.Angles(0,0,math.rad(90)),i==2 and CONFIG.Secondary or CONFIG.Primary,Enum.Material.Neon,0.16,Enum.PartType.Cylinder)',
-'    tween(r,0.9+i*0.2,{CFrame=r.CFrame*CFrame.Angles(0,math.rad(180*i),0),Transparency=1,Size=r.Size*1.25},Enum.EasingStyle.Sine)',
-'    Debris:AddItem(r,1.3)',
-'  end',
-'end',
-'',
-'local function spear(parent,fromPos,toPos,radius)',
-'  local delta=toPos-fromPos',
-'  if delta.Magnitude<0.1 then delta=Vector3.new(0,0,-1) end',
-'  local mid=fromPos+delta*0.5',
-'  energyBeam(parent,fromPos,toPos)',
-'  local beam=makePart(parent,"3D_Energy_Spear",Vector3.new(radius,radius,delta.Magnitude),CFrame.lookAt(mid,toPos),CONFIG.Primary,Enum.Material.Neon,0.08)',
-'  local tip=makePart(parent,"Spear_Core",Vector3.one*radius*2,CFrame.new(toPos),CONFIG.Secondary,Enum.Material.Neon,0.05,Enum.PartType.Ball)',
-'  tween(beam,0.38,{Transparency=1,Size=Vector3.new(0.05,0.05,delta.Magnitude)})',
-'  tween(tip,0.38,{Transparency=1,Size=Vector3.one*radius*5})',
-'  Debris:AddItem(beam,0.5); Debris:AddItem(tip,0.5)',
-'end',
-'',
-'local function nova(parent,pos,radius)',
-'  local core=makePart(parent,"3D_Nova_Core",Vector3.one*2,CFrame.new(pos),CONFIG.Secondary,Enum.Material.Neon,0.04,nil,Enum.PartType.Ball)',
-'  local light=Instance.new("PointLight"); light.Color=CONFIG.Primary; light.Range=radius*2; light.Brightness=3; light.Parent=core',
-'  tween(core,0.45,{Size=Vector3.one*radius*0.5,Transparency=0.3})',
-'  groundRing(parent,pos,radius,CONFIG.Primary)',
-'  groundRing(parent,pos+Vector3.new(0,0.2,0),radius*0.72,CONFIG.Secondary)',
-'  task.delay(0.45,function() if core.Parent then tween(core,0.35,{Transparency=1,Size=Vector3.one}) end end)',
-'  Debris:AddItem(core,0.9)',
-'end',
-'',
-'local function phoenix(parent,pos,height,radius)',
-'  pillar(parent,pos,height,radius*0.7)',
-'  for _,side in ipairs({-1,1}) do',
-'    local wing=makePart(parent,"3D_Phoenix_Wing",Vector3.new(radius*1.8,0.35,radius*0.55),CFrame.new(pos+Vector3.new(side*radius*0.8,height*0.55,0))*CFrame.Angles(0,0,math.rad(side*-28)),CONFIG.Secondary,Enum.Material.Neon,0.15)',
-'    tween(wing,0.7,{CFrame=wing.CFrame*CFrame.new(side*radius,height*0.2,0),Transparency=1,Size=wing.Size*0.2},Enum.EasingStyle.Quint)',
-'    Debris:AddItem(wing,0.85)',
-'  end',
-'end',
-'',
-'local function create(skill,pos,target)',
-'  local folder=Instance.new("Folder"); folder.Name="AetherForge_'+element+'_VFX"; folder.Parent=workspace',
-'  local root=makePart(folder,"VFX_Root",Vector3.one,CFrame.new(pos),CONFIG.Dark,Enum.Material.SmoothPlastic,1)',
-'  local att=Instance.new("Attachment"); att.Name="VFX_Attachment"; att.Parent=root',
-'  local light=Instance.new("PointLight"); light.Color=CONFIG.Primary; light.Range=skill.Radius*1.5; light.Brightness=2.5; light.Parent=root',
-'  local smoke=emitter(att,"VolcanicSmoke","rbxassetid://7435090396",CONFIG.Dark,NumberSequence.new({NumberSequenceKeypoint.new(0,3),NumberSequenceKeypoint.new(1,10)}),NumberRange.new(1.2,2),NumberRange.new(3,7),25)',
-'  local impact=emitter(att,"ImpactBase","rbxassetid://104640407878363",CONFIG.Primary,NumberSequence.new({NumberSequenceKeypoint.new(0,1),NumberSequenceKeypoint.new(0.5,8),NumberSequenceKeypoint.new(1,14)}),NumberRange.new(0.4,0.8),NumberRange.new(0,2),15)',
-'  local sparks=emitter(att,"EmbersSparks","rbxassetid://7483882144",CONFIG.Secondary,NumberSequence.new({NumberSequenceKeypoint.new(0,0.3),NumberSequenceKeypoint.new(1,1.3)}),NumberRange.new(0.4,0.9),NumberRange.new(10,24),45)',
-'  impact:Emit(math.floor((skill.Type=="Nova" and 28 or 16)*CONFIG.ParticleScale)); sparks:Emit(math.floor((skill.Type=="Pillar" and 36 or 24)*CONFIG.ParticleScale)); smoke:Emit(math.floor(10*CONFIG.ParticleScale))',
-'  Debris:AddItem(smoke,2.5); Debris:AddItem(impact,1.5); Debris:AddItem(sparks,1.5)',
-'  if skill.Type=="Rain" then',
-'    groundRing(folder,pos,skill.Radius,CONFIG.Primary)',
-'    for i=1,8 do',
-'      local angle=(math.pi*2/8)*i',
-'      local offset=Vector3.new(math.cos(angle)*skill.Radius*0.65,skill.Height,math.sin(angle)*skill.Radius*0.65)',
-'      local meteor=makePart(folder,"3D_Falling_Meteor",Vector3.new(1.8,4.5,1.8),CFrame.new(pos+offset),CONFIG.Primary,Enum.Material.Neon,0.04,Enum.PartType.Ball)',
-'      tween(meteor,0.58,{CFrame=CFrame.new(pos+Vector3.new(offset.X*0.3,1,offset.Z*0.3)),Size=Vector3.one*0.2,Transparency=1},Enum.EasingStyle.Quint)',
-'      Debris:AddItem(meteor,0.7)',
-'    end',
-'  elseif skill.Type=="Pillar" then pillar(folder,pos,skill.Height,skill.Radius*0.32)',
-'  elseif skill.Type=="Spear" then spear(folder,pos+Vector3.new(0,4,0),target or pos+Vector3.new(0,0,-skill.Radius*2),skill.Radius*0.16)',
-'  elseif skill.Type=="Nova" then nova(folder,pos,skill.Radius)',
-'  elseif skill.Type=="Phoenix" then phoenix(folder,pos,skill.Height,skill.Radius*0.4); groundRing(folder,pos,skill.Radius,CONFIG.Secondary)',
-'  end',
-'  Debris:AddItem(folder,5)',
-'end',
-'',
-'function VFX.Cast(skillKey,position,targetPosition)',
-'  local skill=CONFIG.Skills[skillKey]',
-'  if not skill then return false,"Unknown skill key" end',
-'  if typeof(position)~="Vector3" then return false,"position must be a Vector3" end',
-'  if targetPosition~=nil and typeof(targetPosition)~="Vector3" then return false,"targetPosition must be a Vector3" end',
-'  create(skill,position,targetPosition)',
-'  return true',
-'end',
-'',
-'function VFX.GetSkills() return table.clone(CONFIG.Skills) end',
-'return VFX'
-  ];
-  return L.join("\n");
+let selectedTexture=TEXTURES[2].id,output="",zoom=1,emitEnabled=false;
+function notify(msg){const s=$("status");s.textContent="● "+msg;s.classList.add("show");clearTimeout(notify.timer);notify.timer=setTimeout(()=>s.classList.remove("show"),2300);}
+function renderLibrary(){
+ $("libraryItems").innerHTML=TEXTURES.map(t=>'<button class="library-item '+(selectedTexture===t.id?"selected":"")+'" data-texture="'+t.id+'"><b>'+t.name+'</b><small>rbxassetid://'+t.id+' · '+t.role+'</small></button>').join("");
+ $("libraryItems").querySelectorAll("[data-texture]").forEach(b=>b.addEventListener("click",()=>{selectedTexture=b.dataset.texture;$("customTexture").value="";renderLibrary();}));
 }
-
-$("generate").addEventListener("click", () => {
-  const concept=$("concept").value.trim().replace(/[\r\n"]/g," ").slice(0,160);
-  const texture=$("texture").value.trim();
-  if(!concept){$("status").textContent="Enter an ability concept";return;}
-  if(texture&&!/^rbxassetid:\/\/\d+$/.test(texture)){$("status").textContent="Use rbxassetid:// followed by digits";return;}
-  output=makeModule(concept,Number($("count").value),$("intensity").value,texture);
-  $("code").textContent=output;$("empty").hidden=true;$("codebox").hidden=false;$("copy").disabled=false;
-  $("status").textContent="● 3D Instance VFX ModuleScript generated · "+element;
+function cleanLua(s){return s.replace(/[\r\n\\"]/g," ").replace(/\s+/g," ").trim().slice(0,100);}
+function makeModule(concept,element,profile,count,texture,grid,fps){
+ const d=DATA[element],types=["Rain","Pillar","Spear","Nova","Phoenix"],cd=[7,10,8,14,18],rad=[15,12,10,22,26],hei=[24,34,16,12,30];
+ const skills=d.names.slice(0,count).map((n,i)=>'  ["Skill'+(i+1)+'"]={Name="'+n+'",Type="'+types[i]+'",Cooldown='+cd[i]+',Radius='+rad[i]+',Height='+hei[i]+'},').join("\n");
+ const scale=profile==="Optimized"?"0.6":profile==="High"?"1.35":"1";
+ const lines=[
+'-- AQUIL / AETHERFORGE | '+element.toUpperCase()+' SPRITE FLIPBOOK + 3D VFX',
+'-- Concept: '+concept,
+'-- Homestead v1 | '+profile+' quality | Single ModuleScript',
+'-- Usage: local VFX=require(script.Parent.AquilVFX); VFX.Cast("Skill1",workspace.Target.Position)',
+'local TweenService=game:GetService("TweenService")',
+'local Debris=game:GetService("Debris")',
+'local VFX={}',
+'local CONFIG={',
+' Element="'+element+'",',
+' Primary=Color3.fromRGB('+d.a.join(",")+'),',
+' Secondary=Color3.fromRGB('+d.b.join(",")+'),',
+' Dark=Color3.fromRGB('+d.dark.join(",")+'),',
+' Texture="rbxassetid://'+texture+'",',
+' FlipbookLayout="'+grid+'",',
+' FlipbookFPS='+Math.max(1,Math.min(60,Number(fps)||24))+',',
+' ParticleScale='+scale+', CleanupAfter=5,',
+' Skills={',
+skills,
+' }',
+'}',
+'local function makePart(parent,name,size,cf,color,material,transparency,shape)',
+' local p=Instance.new("Part");p.Name=name;p.Size=size;p.CFrame=cf;p.Color=color',
+' p.Material=material or Enum.Material.Neon;p.Transparency=transparency or 0',
+' p.Anchored=true;p.CanCollide=false;p.CanTouch=false;p.CanQuery=false;p.CastShadow=false',
+' if shape then p.Shape=shape end;p.Parent=parent;return p',
+'end',
+'local function tween(obj,duration,props,style)',
+' local t=TweenService:Create(obj,TweenInfo.new(duration,style or Enum.EasingStyle.Quad,Enum.EasingDirection.Out),props);t:Play();return t',
+'end',
+'local function particle(parent,name,size,life,speed,spread)',
+' local e=Instance.new("ParticleEmitter");e.Name=name;e.Texture=CONFIG.Texture',
+' e.Color=ColorSequence.new(CONFIG.Primary,CONFIG.Secondary);e.LightEmission=1;e.LightInfluence=0',
+' e.Size=size;e.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0.03),NumberSequenceKeypoint.new(0.65,0.25),NumberSequenceKeypoint.new(1,1)})',
+' e.Lifetime=life;e.Speed=speed;e.Rate=0;e.Rotation=NumberRange.new(-180,180);e.RotSpeed=NumberRange.new(-160,160)',
+' e.SpreadAngle=Vector2.new(spread,spread);e.EmissionDirection=Enum.NormalId.Top;e.Orientation=Enum.ParticleOrientation.FacingCamera',
+' e.FlipbookLayout=Enum.ParticleFlipbookLayout[CONFIG.FlipbookLayout];e.FlipbookFramerate=NumberRange.new(CONFIG.FlipbookFPS,CONFIG.FlipbookFPS)',
+' e.FlipbookMode=Enum.ParticleFlipbookMode.Loop;e.FlipbookStartRandom=true;e.Parent=parent;return e',
+'end',
+'local function root(parent,pos)',
+' local p=makePart(parent,"VFX_Root",Vector3.one,CFrame.new(pos),CONFIG.Dark,Enum.Material.SmoothPlastic,1)',
+' local a=Instance.new("Attachment");a.Name="SpriteFlipbookAttachment";a.Parent=p',
+' local l=Instance.new("PointLight");l.Color=CONFIG.Primary;l.Range=24;l.Brightness=2;l.Parent=p;return p,a',
+'end',
+'local function ring(parent,pos,r,color,rot)',
+' local p=makePart(parent,"3D_Energy_Ring",Vector3.new(.25,r*2,r*2),CFrame.new(pos)*CFrame.Angles(0,0,math.rad(90))*CFrame.Angles(0,math.rad(rot or 0),0),color,Enum.Material.Neon,.1,Enum.PartType.Cylinder)',
+' tween(p,.6,{Size=Vector3.new(.07,r*2.5,r*2.5),Transparency=1});Debris:AddItem(p,.75)',
+'end',
+'local function pillar(parent,pos,h,r)',
+' local core=makePart(parent,"3D_Pillar_Core",Vector3.new(r,h,r),CFrame.new(pos+Vector3.new(0,h/2,0))*CFrame.Angles(0,0,math.rad(90)),CONFIG.Primary,Enum.Material.Neon,.08,Enum.PartType.Cylinder)',
+' tween(core,.42,{Size=Vector3.new(r*.65,h*1.08,r*.65)},Enum.EasingStyle.Back)',
+' for i=1,3 do local y=h*i/4;local q=makePart(parent,"Pillar_Orbit_Ring_"..i,Vector3.new(.22,r*(2+i*.3),r*(2+i*.3)),CFrame.new(pos+Vector3.new(0,y,0))*CFrame.Angles(0,0,math.rad(90)),i==2 and CONFIG.Secondary or CONFIG.Primary,Enum.Material.Neon,.15,Enum.PartType.Cylinder);tween(q,.9+i*.18,{CFrame=q.CFrame*CFrame.Angles(0,math.rad(160*i),0),Transparency=1,Size=q.Size*1.3},Enum.EasingStyle.Sine);Debris:AddItem(q,1.4) end',
+' task.delay(.48,function()if core.Parent then tween(core,.6,{Transparency=1,Size=Vector3.new(.08,h*1.2,.08)})end end);Debris:AddItem(core,1.2)',
+'end',
+'local function spear(parent,fromPos,toPos,r)',
+' local delta=toPos-fromPos;if delta.Magnitude<.1 then delta=Vector3.new(0,0,-1)end;local mid=fromPos+delta*.5',
+' local shaft=makePart(parent,"3D_Energy_Spear",Vector3.new(r,r,delta.Magnitude),CFrame.lookAt(mid,toPos),CONFIG.Primary,Enum.Material.Neon,.06)',
+' local tip=makePart(parent,"Spear_Impact_Core",Vector3.one*r*2,CFrame.new(toPos),CONFIG.Secondary,Enum.Material.Neon,.02,Enum.PartType.Ball)',
+' local a=Instance.new("Attachment");a.Parent=shaft;local b=Instance.new("Attachment");b.Parent=tip',
+' local beam=Instance.new("Beam");beam.Name="Spear_Trail";beam.Attachment0=a;beam.Attachment1=b;beam.Color=ColorSequence.new(CONFIG.Primary,CONFIG.Secondary);beam.LightEmission=1;beam.Width0=r*.7;beam.Width1=.08;beam.FaceCamera=true;beam.Parent=parent',
+' tween(shaft,.4,{Transparency=1,Size=Vector3.new(.05,.05,delta.Magnitude)});tween(tip,.4,{Transparency=1,Size=Vector3.one*r*5});Debris:AddItem(shaft,.5);Debris:AddItem(tip,.5)',
+'end',
+'local function nova(parent,pos,r)',
+' local core=makePart(parent,"3D_Nova_Core",Vector3.one*2,CFrame.new(pos),CONFIG.Secondary,Enum.Material.Neon,.02,Enum.PartType.Ball)',
+' local l=Instance.new("PointLight");l.Color=CONFIG.Primary;l.Range=r*2;l.Brightness=4;l.Parent=core',
+' tween(core,.45,{Size=Vector3.one*r*.6,Transparency=.3},Enum.EasingStyle.Back);ring(parent,pos,r,CONFIG.Primary,0);ring(parent,pos+Vector3.new(0,.15,0),r*.72,CONFIG.Secondary,35)',
+' task.delay(.45,function()if core.Parent then tween(core,.35,{Transparency=1,Size=Vector3.one})end end);Debris:AddItem(core,.9)',
+'end',
+'local function phoenix(parent,pos,h,r)',
+' pillar(parent,pos,h,r*.7)',
+' for _,side in ipairs({-1,1})do local wing=makePart(parent,"3D_Phoenix_Wing",Vector3.new(r*1.8,.35,r*.55),CFrame.new(pos+Vector3.new(side*r*.8,h*.55,0))*CFrame.Angles(0,0,math.rad(side*-28)),CONFIG.Secondary,Enum.Material.Neon,.12);tween(wing,.72,{CFrame=wing.CFrame*CFrame.new(side*r,h*.2,0),Transparency=1,Size=wing.Size*.2},Enum.EasingStyle.Quint);Debris:AddItem(wing,.9)end',
+' ring(parent,pos,r*2,CONFIG.Secondary,20)',
+'end',
+'local function create(skill,pos,target)',
+' local folder=Instance.new("Folder");folder.Name="AQUIL_'+element+'_VFX_"..skill.Type;folder.Parent=workspace',
+' local anchor,att=root(folder,pos);local scale=CONFIG.ParticleScale',
+' local smoke=particle(att,"Smoke_Flipbook",NumberSequence.new({NumberSequenceKeypoint.new(0,3),NumberSequenceKeypoint.new(1,10)}),NumberRange.new(1.2,2),NumberRange.new(3,7),25)',
+' local impact=particle(att,"Impact_Flipbook",NumberSequence.new({NumberSequenceKeypoint.new(0,1),NumberSequenceKeypoint.new(.5,8),NumberSequenceKeypoint.new(1,14)}),NumberRange.new(.35,.7),NumberRange.new(0,2),15)',
+' local sparks=particle(att,"Spark_Flipbook",NumberSequence.new({NumberSequenceKeypoint.new(0,.25),NumberSequenceKeypoint.new(1,1.3)}),NumberRange.new(.35,.8),NumberRange.new(10,24),45)',
+' impact:Emit(math.floor((skill.Type=="Nova" and 28 or 16)*scale));sparks:Emit(math.floor((skill.Type=="Pillar" and 36 or 24)*scale));smoke:Emit(math.floor(10*scale))',
+' Debris:AddItem(smoke,2.5);Debris:AddItem(impact,1.5);Debris:AddItem(sparks,1.5)',
+' if skill.Type=="Rain"then ring(folder,pos,skill.Radius,CONFIG.Primary);for i=1,8 do local a=math.pi*2*i/8;local off=Vector3.new(math.cos(a)*skill.Radius*.65,skill.Height,math.sin(a)*skill.Radius*.65);local m=makePart(folder,"3D_Falling_Meteor",Vector3.new(1.8,4.5,1.8),CFrame.new(pos+off),CONFIG.Primary,Enum.Material.Neon,.03,Enum.PartType.Ball);tween(m,.58,{CFrame=CFrame.new(pos+Vector3.new(off.X*.3,1,off.Z*.3)),Size=Vector3.one*.15,Transparency=1},Enum.EasingStyle.Quint);Debris:AddItem(m,.7)end',
+' elseif skill.Type=="Pillar"then pillar(folder,pos,skill.Height,skill.Radius*.32)',
+' elseif skill.Type=="Spear"then spear(folder,pos+Vector3.new(0,4,0),target or pos+Vector3.new(0,0,-skill.Radius*2),skill.Radius*.16)',
+' elseif skill.Type=="Nova"then nova(folder,pos,skill.Radius)',
+' elseif skill.Type=="Phoenix"then phoenix(folder,pos,skill.Height,skill.Radius*.4)end',
+' Debris:AddItem(folder,CONFIG.CleanupAfter);return folder',
+'end',
+'function VFX.Cast(key,pos,target)',
+' local skill=CONFIG.Skills[key];if not skill then return false,"Unknown skill key"end',
+' if typeof(pos)~="Vector3"then return false,"position must be a Vector3"end',
+' if target~=nil and typeof(target)~="Vector3"then return false,"target must be a Vector3"end',
+' create(skill,pos,target);return true',
+'end',
+'function VFX.GetSkills()return table.clone(CONFIG.Skills)end',
+'return VFX'
+ ];
+ return lines.join("\n");
+}
+function updateCount(){$("countText").textContent=String($("concept").value.length);}
+$("concept").addEventListener("input",updateCount);
+$("themeBtn").addEventListener("click",()=>$("themeModal").hidden=false);
+$("libraryBtn").addEventListener("click",()=>{$("libraryModal").hidden=false;renderLibrary();});
+document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>b.closest(".modal-backdrop").hidden=true));
+document.querySelectorAll(".modal-backdrop").forEach(m=>m.addEventListener("click",e=>{if(e.target===m)m.hidden=true;}));
+$("homesteadChoice").addEventListener("click",()=>{$("themeLabel").textContent="Homestead v1 (7x0)";$("themeModal").hidden=true;notify("HOMESTEAD V1 ACTIVE");});
+$("emitBtn").addEventListener("click",()=>{emitEnabled=!emitEnabled;$("preview").classList.toggle("active",emitEnabled);notify(emitEnabled?"EMIT PREVIEW ON":"EMIT PREVIEW OFF");});
+$("zoomBtn").addEventListener("click",()=>{zoom=zoom>=1.5?1:zoom+.25;$("preview").style.scale=String(zoom);notify("PREVIEW ZOOM "+Math.round(zoom*100)+"%");});
+$("clear").addEventListener("click",()=>{$("concept").value="";updateCount();output="";$("copy").disabled=true;notify("PROMPT CLEARED");});
+$("applyTexture").addEventListener("click",()=>{const c=$("customTexture").value.trim();if(c&&!/^rbxassetid:\/\/\d+$/.test(c)){notify("INVALID TEXTURE ID");return;}if(c)selectedTexture=c.replace("rbxassetid://","");$("libraryModal").hidden=true;notify("FLIPBOOK SETTINGS APPLIED");});
+$("generate").addEventListener("click",()=>{
+ const concept=cleanLua($("concept").value);if(!concept){notify("INSERT A PROMPT FIRST");return;}
+ const custom=$("customTexture").value.trim();if(custom&&!/^rbxassetid:\/\/\d+$/.test(custom)){notify("INVALID TEXTURE ID");return;}
+ const texture=custom?custom.replace("rbxassetid://",""):selectedTexture;
+ output=makeModule(concept,"Flame","Cinematic",5,texture,$("flipGrid").value,$("flipFps").value);
+ $("copy").disabled=false;$("preview").classList.add("active");emitEnabled=true;notify("MODULESCRIPT GENERATED · FLIPBOOK + 3D VFX");
 });
-
-$("copy").addEventListener("click",async()=>{
-  if(!output)return;
-  try{await navigator.clipboard.writeText(output);$("copy").textContent="Copied ✓";$("status").textContent="● Copied to clipboard";setTimeout(()=>$("copy").textContent="Copy code",1500);}
-  catch{$("status").textContent="Select the code and copy manually";}
-});
+$("copy").addEventListener("click",async()=>{if(!output)return;try{await navigator.clipboard.writeText(output);notify("LUAU CODE COPIED");}catch{const a=document.createElement("textarea");a.value=output;document.body.appendChild(a);a.select();document.execCommand("copy");a.remove();notify("CODE COPIED");}});
+$("menuBtn").addEventListener("click",()=>{$("libraryModal").hidden=false;renderLibrary();});
+renderLibrary();updateCount();
