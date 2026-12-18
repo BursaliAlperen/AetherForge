@@ -1,98 +1,63 @@
-// AetherForge Gemini AI Gateway — Cloudflare Workers
-// Secrets: GEMINI_API_KEY, AETHERFORGE_BRIDGE_TOKEN
-// Deploy: npx wrangler secret put GEMINI_API_KEY
-//         npx wrangler secret put AETHERFORGE_BRIDGE_TOKEN
-//         npx wrangler deploy
-const TYPES = ["Beam", "Crater", "Fireball", "Shockwave", "Flame Rain", "Aura"];
-
-const schema = {
-  type: "OBJECT",
-  properties: {
-    effectType: { type: "STRING", enum: TYPES },
-    colorRGB: { type: "ARRAY", items: { type: "INTEGER" }, minItems: 3, maxItems: 3 },
-    scale: { type: "NUMBER" },
-    particleCount: { type: "INTEGER" },
-    visualLayers: { type: "ARRAY", items: { type: "STRING" }, minItems: 2, maxItems: 5 },
-    designNotes: { type: "STRING" }
-  },
-  required: ["effectType", "colorRGB", "scale", "particleCount", "visualLayers", "designNotes"]
-};
-
-function json(data, status = 200) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }
-  });
+// AetherForge — free-tier Cloudflare Workers AI gateway.
+// No Gemini key and no external model API key. Configure the Workers AI binding in Wrangler.
+const TYPES=["Beam","Crater","Fireball","Shockwave","Flame Rain","Aura","Slash","Explosion","Meteor","Magic Circle"];
+const MODEL="@cf/meta/llama-3.1-8b-instruct";
+const SYSTEM=`You are AetherForge, a senior anime VFX technical artist specializing ONLY in Roblox 2D ParticleEmitter and flipbook effects.
+Return JSON only. Never design visible 3D meshes, Parts, spheres, rocks, rings, beams, trails, or geometry. The only visible effect elements are 2D ParticleEmitter sprites attached to invisible Anchors/Attachments.
+Create a premium, layered effect, not a simple burst. Use 5 to 8 distinct emitter layers with different roles, timing, motion, size curves, transparency curves, spread, speed, drag, rotation, and emission behavior. Avoid repeating identical layers. Think anime VFX: sharp bright core sprites, soft glow sprites, streaks, sparks, smoke wisps, embers, rune/sigil sprites only if a texture exists. Do not invent texture asset IDs; textureId must be empty unless user supplied a verified ID.
+For each layer provide: name, role, textureId, rate, emitCount, lifetimeMin, lifetimeMax, speedMin, speedMax, spreadX, spreadY, drag, lightEmission, rotationMin, rotationMax, rotSpeedMin, rotSpeedMax, sizeStart, sizeMid, sizeEnd, transparencyStart, transparencyMid, transparencyEnd, offsetX, offsetY, offsetZ, enabled.
+Use only numeric values in bounded ranges. 2D sprites only. No 3D geometry. effectType must be one of allowed values. Color is RGB integers. Include cameraZoom, duration, particleCount, visualLayers (array of strings), designNotes, and layers array.
+Make each layer genuinely distinct. Flame Rain means multiple falling sprite streaks; Aura means continuous orbiting/vertical sprite emissions; Beam means a dense directional line of sprites, not a Beam instance; Crater means a ground-level dust/debris sprite burst, not rocks or crater geometry; Shockwave means flat expanding ring-shaped sprite textures if available, otherwise radial streak/spark sprites, never cylinders.`;
+function json(data,status=200){return new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","access-control-allow-origin":"*","access-control-allow-methods":"GET,POST,OPTIONS","access-control-allow-headers":"content-type,x-aetherforge-token"}})}
+function clamp(v,a,b,d){v=Number(v);return Number.isFinite(v)?Math.max(a,Math.min(b,v)):d}
+function normalize(s,selectedType){
+ const layers=Array.isArray(s.layers)?s.layers.slice(0,8):[];
+ const clean=layers.map((l,i)=>({
+  name:String(l.name||("Layer "+(i+1))).slice(0,40),role:String(l.role||"sprite layer").slice(0,80),
+  textureId:"",rate:clamp(l.rate,0,80,0),emitCount:clamp(l.emitCount,0,160,30),
+  lifetimeMin:clamp(l.lifetimeMin,.1,5,.35),lifetimeMax:clamp(l.lifetimeMax,.1,6,.9),
+  speedMin:clamp(l.speedMin,0,100,2),speedMax:clamp(l.speedMax,0,120,8),
+  spreadX:clamp(l.spreadX,0,180,35),spreadY:clamp(l.spreadY,0,180,35),
+  drag:clamp(l.drag,0,30,2),lightEmission:clamp(l.lightEmission,0,1,1),
+  rotationMin:clamp(l.rotationMin,-360,360,-180),rotationMax:clamp(l.rotationMax,-360,360,180),
+  rotSpeedMin:clamp(l.rotSpeedMin,-720,720,-90),rotSpeedMax:clamp(l.rotSpeedMax,-720,720,90),
+  sizeStart:clamp(l.sizeStart,0,20,.2),sizeMid:clamp(l.sizeMid,0,25,1),sizeEnd:clamp(l.sizeEnd,0,30,0),
+  transparencyStart:clamp(l.transparencyStart,0,1,0),transparencyMid:clamp(l.transparencyMid,0,1,.2),transparencyEnd:clamp(l.transparencyEnd,0,1,1),
+  offsetX:clamp(l.offsetX,-20,20,0),offsetY:clamp(l.offsetY,-20,20,0),offsetZ:clamp(l.offsetZ,-20,20,0),
+  enabled:l.enabled!==false
+ }));
+ return {
+  effectType:TYPES.includes(s.effectType)?s.effectType:selectedType,
+  colorRGB:Array.isArray(s.colorRGB)&&s.colorRGB.length===3?s.colorRGB.map(v=>clamp(v,0,255,255)):[255,100,35],
+  scale:clamp(s.scale,.2,5,1),particleCount:clamp(s.particleCount,8,160,60),
+  cameraZoom:clamp(s.cameraZoom,8,60,24),duration:clamp(s.duration,1,15,5),
+  visualLayers:Array.isArray(s.visualLayers)?s.visualLayers.slice(0,8).map(x=>String(x).slice(0,50)):clean.map(x=>x.name),
+  designNotes:String(s.designNotes||"Layered 2D particle effect").slice(0,240),
+  layers:clean.length>=3?clean:[]
+ };
 }
-
 export default {
-  async fetch(request, env) {
-    const url = new URL(request.url);
-    if (request.method === "GET" && url.pathname === "/health") {
-      return json({ ok: true, service: "AetherForge Gemini Gateway", provider: "Google Gemini", configured: Boolean(env.GEMINI_API_KEY && env.AETHERFORGE_BRIDGE_TOKEN) });
-    }
-    if (request.method !== "POST" || url.pathname !== "/v1/generate") {
-      return json({ ok: false, error: "Not found" }, 404);
-    }
-    if (!env.GEMINI_API_KEY || !env.AETHERFORGE_BRIDGE_TOKEN) {
-      return json({ ok: false, error: "Gateway secrets are not configured" }, 503);
-    }
-    if (request.headers.get("x-aetherforge-token") !== env.AETHERFORGE_BRIDGE_TOKEN) {
-      return json({ ok: false, error: "Unauthorized" }, 401);
-    }
-
-    let input;
-    try { input = await request.json(); } catch { return json({ ok: false, error: "Invalid JSON" }, 400); }
-    const prompt = typeof input.prompt === "string" ? input.prompt.trim() : "";
-    const selectedType = TYPES.includes(input.selectedType) ? input.selectedType : "Fireball";
-    if (prompt.length < 3 || prompt.length > 500) {
-      return json({ ok: false, error: "Prompt must be 3–500 characters" }, 400);
-    }
-
-    const model = env.GEMINI_MODEL || "gemini-3.8-flash";
-    const instruction = [
-      "You are AetherForge, an expert Roblox anime VFX technical art director.",
-      "Turn the user's effect idea into a concise, buildable Roblox VFX design specification.",
-      "Choose exactly one effectType from the schema. Respect the requested structure unless the prompt clearly asks for another.",
-      "Use distinct visual layers and geometry appropriate to the effect: Beam uses attachments/Beam; Crater uses terrain-like rock rim; Fireball is a projectile; Shockwave expands outward; Flame Rain is falling projectiles; Aura surrounds a character.",
-      "Do not output code, asset IDs, URLs, or unsupported Roblox classes.",
-      "colorRGB must contain three integers 0–255. scale must be 0.25–4. particleCount must be 8–80.",
-      "visualLayers must be 2–5 short, concrete layer names. designNotes must be under 180 characters.",
-      "Selected structure: " + selectedType,
-      "User prompt: " + prompt
-    ].join("\n");
-
-    let upstream;
-    try {
-      upstream = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", {
-        method: "POST",
-        headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
-        body: JSON.stringify({
-          contents: [{ role: "user", parts: [{ text: instruction }] }],
-          generationConfig: { temperature: 0.35, maxOutputTokens: 500, responseMimeType: "application/json", responseSchema: schema }
-        })
-      });
-    } catch {
-      return json({ ok: false, error: "Gemini network request failed" }, 502);
-    }
-    if (!upstream.ok) {
-      const detail = (await upstream.text()).slice(0, 500);
-      return json({ ok: false, error: "Gemini API returned " + upstream.status, detail }, 502);
-    }
-
-    let payload;
-    try { payload = await upstream.json(); } catch { return json({ ok: false, error: "Gemini returned invalid JSON" }, 502); }
-    const text = payload?.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "";
-    let spec;
-    try { spec = JSON.parse(text); } catch { return json({ ok: false, error: "Gemini response was not valid structured JSON" }, 502); }
-
-    if (!TYPES.includes(spec.effectType)) spec.effectType = selectedType;
-    if (!Array.isArray(spec.colorRGB) || spec.colorRGB.length !== 3) spec.colorRGB = [255, 105, 35];
-    spec.colorRGB = spec.colorRGB.map(n => Math.max(0, Math.min(255, Math.round(Number(n) || 0))));
-    spec.scale = Math.max(0.25, Math.min(4, Number(spec.scale) || 1));
-    spec.particleCount = Math.max(8, Math.min(80, Math.round(Number(spec.particleCount) || 30)));
-    spec.visualLayers = Array.isArray(spec.visualLayers) ? spec.visualLayers.slice(0, 5).map(x => String(x).slice(0, 50)) : ["Core", "Particle layer"];
-    spec.designNotes = String(spec.designNotes || "").slice(0, 180);
-    return json({ ok: true, provider: "Google Gemini", model, spec });
-  }
+ async fetch(request,env){
+  const url=new URL(request.url);
+  if(request.method==="OPTIONS")return new Response(null,{status:204,headers:{"access-control-allow-origin":"*","access-control-allow-methods":"GET,POST,OPTIONS","access-control-allow-headers":"content-type,x-aetherforge-token"}});
+  if(request.method==="GET"&&url.pathname==="/health")return json({ok:true,service:"AetherForge Workers AI",provider:"Cloudflare Workers AI",model:MODEL,configured:Boolean(env.AI)});
+  if(request.method!=="POST"||url.pathname!=="/v1/generate")return json({ok:false,error:"Not found"},404);
+  if(!env.AI)return json({ok:false,error:"Workers AI binding missing. Add [ai] binding = AI in wrangler.toml."},503);
+  let input;try{input=await request.json()}catch{return json({ok:false,error:"Invalid JSON"},400)}
+  const prompt=typeof input.prompt==="string"?input.prompt.trim():"";
+  const selectedType=TYPES.includes(input.selectedType)?input.selectedType:"Fireball";
+  if(prompt.length<3||prompt.length>700)return json({ok:false,error:"Prompt must be 3–700 characters"},400);
+  const mode=input.mode==="improve"?"improve":"generate";
+  const userPrompt=(mode==="improve"?"IMPROVE the current concept substantially. Add more unique layers, stronger visual hierarchy, varied timing and motion.\n":"Create a new effect.\n")+"Selected effect type: "+selectedType+"\nUser concept: "+prompt+"\nReturn 5–8 high-quality distinct 2D ParticleEmitter layers.";
+  let result;
+  try{
+   result=await env.AI.run(MODEL,{messages:[{role:"system",content:SYSTEM},{role:"user",content:userPrompt}],max_tokens:2600,temperature:.55,response_format:{type:"json_object"}});
+  }catch(e){return json({ok:false,error:"Workers AI inference failed",detail:String(e).slice(0,300)},502)}
+  let raw=result?.response||result?.result||result?.choices?.[0]?.message?.content||"";
+  if(typeof raw!=="string")raw=JSON.stringify(raw);
+  let spec;try{const clean=raw.replace(/^```(?:json)?/i,"").replace(/```$/,"").trim();spec=JSON.parse(clean)}catch{return json({ok:false,error:"AI returned invalid JSON",detail:raw.slice(0,500)},502)}
+  const normalized=normalize(spec,selectedType);
+  if(normalized.layers.length<3)return json({ok:false,error:"AI returned too few particle layers. Try Improve or a more detailed prompt."},502);
+  return json({ok:true,provider:"Cloudflare Workers AI",model:MODEL,mode,spec:normalized});
+ }
 };
