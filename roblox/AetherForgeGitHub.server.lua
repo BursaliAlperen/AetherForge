@@ -27,13 +27,13 @@ local function manifest()
 end
 fetchManifest.OnServerInvoke=function() return manifest() end
 local ALLOWED={Beam=true,Crater=true,Fireball=true,Shockwave=true,["Flame Rain"]=true,Aura=true,Slash=true,Explosion=true,Meteor=true,["Magic Circle"]=true}
-generate.OnServerInvoke=function(player,prompt,selectedType,mode)
+generate.OnServerInvoke=function(player,prompt,selectedType,mode,options)
  if type(prompt)~="string" or #prompt<3 or #prompt>700 then return {ok=false,error="Prompt must be 3–700 characters"} end
  local now=os.clock()
  if now-(requestTimes[player.UserId] or 0)<5 then return {ok=false,error="Wait 5 seconds between generations"} end
  requestTimes[player.UserId]=now
  local ok,response=pcall(function()
-  return HttpService:RequestAsync({Url=AI_ENDPOINT,Method="POST",Headers={["Content-Type"]="application/json"},Body=HttpService:JSONEncode({prompt=prompt,selectedType=ALLOWED[selectedType] and selectedType or "Fireball",mode=mode=="improve" and "improve" or "generate"})})
+  return HttpService:RequestAsync({Url=AI_ENDPOINT,Method="POST",Headers={["Content-Type"]="application/json"},Body=HttpService:JSONEncode({prompt=prompt,selectedType=ALLOWED[selectedType] and selectedType or "Fireball",mode=mode=="improve" and "improve" or "generate",style=type(options)=="table" and tostring(options.style or "Anime Sprite") or "Anime Sprite",quality=type(options)=="table" and tostring(options.quality or "Ultra") or "Ultra",textureMode=type(options)=="table" and tostring(options.textureMode or "Auto Best") or "Auto Best"})})
  end)
  if not ok or not response.Success then warn("[AetherForge] Workers AI request failed",ok and response.StatusCode or response); return {ok=false,error="Cloudflare Workers AI request failed. Check Worker deployment and HTTP Requests."} end
  local parsed,data=pcall(function() return HttpService:JSONDecode(response.Body) end)
