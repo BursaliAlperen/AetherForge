@@ -35,7 +35,7 @@ generate.OnServerInvoke=function(player,prompt,selectedType,mode,options)
  local ok,response=pcall(function()
   return HttpService:RequestAsync({Url=AI_ENDPOINT,Method="POST",Headers={["Content-Type"]="application/json"},Body=HttpService:JSONEncode({prompt=prompt,selectedType=ALLOWED[selectedType] and selectedType or "Fireball",mode=mode=="improve" and "improve" or "generate",style=type(options)=="table" and tostring(options.style or "Anime Sprite") or "Anime Sprite",quality=type(options)=="table" and tostring(options.quality or "Ultra") or "Ultra",textureMode=type(options)=="table" and tostring(options.textureMode or "Auto Best") or "Auto Best",previousSpec=type(options)=="table" and options.previousSpec or nil,modelPreference=type(options)=="table" and tostring(options.modelPreference or "") or nil})})
  end)
- if not ok or not response.Success then warn("[AetherForge] Workers AI request failed",ok and response.StatusCode or response); return {ok=false,error="Cloudflare Workers AI request failed. Check Worker deployment and HTTP Requests."} end
+ if not ok or not response.Success then warn("[AetherForge] Workers AI request failed",ok and response.StatusCode or response); return {ok=false,error="Cloudflare Workers AI HTTP "..tostring(response.StatusCode or "request error")..": "..string.sub(tostring(response.Body or response),1,260)} end
  local parsed,data=pcall(function() return HttpService:JSONDecode(response.Body) end)
  if not parsed or type(data)~="table" or data.ok~=true or type(data.spec)~="table" then return {ok=false,error=type(data)=="table" and data.error or "Invalid AI response"} end
  local spec=data.spec
