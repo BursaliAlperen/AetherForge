@@ -106,7 +106,8 @@ export default {
   if(!env.AI)return json({ok:false,error:"Workers AI binding missing. Add [ai] binding = AI in wrangler.toml."},503);
   let input;try{input=await request.json()}catch{return json({ok:false,error:"Invalid JSON"},400)}
   const prompt=typeof input.prompt==="string"?input.prompt.trim():"";
-  const requestedType=input.selectedType==="Auto"||!input.selectedType?"Auto":(TYPES.includes(input.selectedType)?input.selectedType:"Auto");\n   const selectedType=requestedType==="Auto"?inferType(input.prompt):requestedType;
+  const requestedType=input.selectedType==="Auto"||!input.selectedType?"Auto":(TYPES.includes(input.selectedType)?input.selectedType:"Auto");
+   const selectedType=requestedType==="Auto"?inferType(input.prompt):requestedType;
   if(prompt.length<3||prompt.length>700)return json({ok:false,error:"Prompt must be 3–700 characters"},400);
   const mode=input.mode==="improve"?"improve":"generate";
   const styles=["Anime Sprite","Stylized Anime","Cel-Shaded","Painterly","Arcane","Dark Fantasy","Minimal"];
