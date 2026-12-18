@@ -128,6 +128,37 @@ local info = make("TextLabel", {
     TextXAlignment=Enum.TextXAlignment.Left, TextYAlignment=Enum.TextYAlignment.Top
 }, content)
 
+
+local function buildModuleSource(kind, promptText)
+    local promptLine = string.gsub(string.gsub(promptText or "", "[\\r\\n]", " "), "%-", " ")
+    promptLine = string.sub(promptLine, 1, 160)
+    local body
+    if kind == "Beam" then
+        body = "local a=part(folder,'Start',Vector3.new(.2,.2,.2),CFrame.new(origin),color,Enum.Material.Neon,Enum.PartType.Block,1)\nlocal b=part(folder,'End',Vector3.new(.2,.2,.2),CFrame.new(target),color,Enum.Material.Neon,Enum.PartType.Block,1)\nlocal x,y=Instance.new('Attachment'),Instance.new('Attachment') x.Parent=a y.Parent=b\nlocal beam=Instance.new('Beam') beam.Attachment0=x beam.Attachment1=y beam.Width0=3*scale beam.Width1=.2*scale beam.LightEmission=1 beam.Color=ColorSequence.new(color) beam.Parent=folder"
+    elseif kind == "Crater" then
+        body = "for i=1,24 do local a=math.pi*2*i/24 local r=8*scale local rock=part(folder,'CraterRock',Vector3.new(2,2,2)*scale,CFrame.new(origin+Vector3.new(math.cos(a)*r,1,math.sin(a)*r))*CFrame.Angles(a,0,a),Color3.fromRGB(65,58,54),Enum.Material.Slate) TweenService:Create(rock,TweenInfo.new(.4),{Position=rock.Position+Vector3.new(0,3*scale,0)}):Play() end\nlocal ring=part(folder,'CraterRing',Vector3.new(1,.2,1),CFrame.new(origin)*CFrame.Angles(0,0,math.rad(90)),color,Enum.Material.Neon,Enum.PartType.Cylinder,.1) TweenService:Create(ring,TweenInfo.new(.7),{Size=Vector3.new(18, .2,18)*scale,Transparency=1}):Play()"
+    elseif kind == "Fireball" then
+        body = "local ball=part(folder,'Fireball',Vector3.new(4,4,4)*scale,CFrame.lookAt(origin,target),color,Enum.Material.Neon,Enum.PartType.Ball) local at0,at1=Instance.new('Attachment'),Instance.new('Attachment') at0.Position=Vector3.new(0,0,1.5) at1.Position=Vector3.new(0,0,-1.5) at0.Parent=ball at1.Parent=ball local trail=Instance.new('Trail') trail.Attachment0=at0 trail.Attachment1=at1 trail.Lifetime=.4 trail.Color=ColorSequence.new(color) trail.Parent=ball TweenService:Create(ball,TweenInfo.new(.8),{Position=target,Size=Vector3.new(.5,.5,.5)}):Play()"
+    elseif kind == "Shockwave" then
+        body = "for i=1,4 do local ring=part(folder,'ShockwaveRing',Vector3.new(1,.2,1),CFrame.new(origin)*CFrame.Angles(0,0,math.rad(90)),color,Enum.Material.Neon,Enum.PartType.Cylinder,.08) TweenService:Create(ring,TweenInfo.new(.9),{Size=Vector3.new((24+i*4)*scale,.2,(24+i*4)*scale),Transparency=1}):Play() end"
+    elseif kind == "Flame Rain" then
+        body = "for i=1,12 do local offset=Vector3.new(math.random(-12,12),math.random(20,32),math.random(-12,12))*scale local meteor=part(folder,'FlameMeteor',Vector3.new(2,2,2)*scale,CFrame.new(origin+offset),color,Enum.Material.Neon,Enum.PartType.Ball) TweenService:Create(meteor,TweenInfo.new(.8),{Position=origin+Vector3.new(offset.X,-2,offset.Z),Size=Vector3.new(.2,.2,.2)}):Play() end"
+    else
+        body = "local core=part(folder,'AuraCore',Vector3.new(2,2,2)*scale,CFrame.new(origin),color,Enum.Material.Neon,Enum.PartType.Ball,.2) local ring=part(folder,'AuraRing',Vector3.new(1,.2,1),CFrame.new(origin)*CFrame.Angles(0,0,math.rad(90)),color,Enum.Material.Neon,Enum.PartType.Cylinder,.1) TweenService:Create(core,TweenInfo.new(1.2),{Size=Vector3.new(9,9,9)*scale,Transparency=1}):Play() TweenService:Create(ring,TweenInfo.new(1.2),{Size=Vector3.new(12,.2,12)*scale,Transparency=1}):Play()"
+    end
+    return "-- AETHERFORGE MODULE | " .. kind .. "\n-- Prompt: " .. promptLine .. "\nlocal TweenService=game:GetService('TweenService')\nlocal Debris=game:GetService('Debris')\nlocal M={}\nlocal function part(parent,name,size,cf,color,material,shape,transparency) local p=Instance.new('Part') p.Name=name p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.CastShadow=false p.Size=size p.CFrame=cf p.Color=color p.Material=material or Enum.Material.Neon p.Shape=shape or Enum.PartType.Block p.Transparency=transparency or 0 p.Parent=parent return p end\nfunction M.Play(parent,origin,direction,config) config=config or {} local color=config.Color or Color3.fromRGB(255,105,35) local scale=math.clamp(tonumber(config.Scale) or 1,.25,5) direction=(direction and direction.Magnitude>0) and direction.Unit or Vector3.new(0,0,-1) local target=origin+direction*28*scale local folder=Instance.new('Folder') folder.Name='AetherForge_" .. kind:gsub("%W","") .. "' folder.Parent=parent Debris:AddItem(folder,tonumber(config.Lifetime) or 6)\n" .. body .. "\nreturn folder end\nreturn M"
+end
+
+local outputPanel = make("Frame", {Name="ModuleOutput",Visible=false,AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.5),Size=UDim2.new(.94,0,.82,0),BackgroundColor3=Color3.fromRGB(12,15,23),BorderSizePixel=0,ZIndex=20},gui)
+make("UICorner",{CornerRadius=UDim.new(0,14)},outputPanel)
+local outputTitle=make("TextLabel",{BackgroundTransparency=1,Position=UDim2.fromOffset(12,8),Size=UDim2.new(1,-58,0,28),Font=Enum.Font.GothamBold,Text="GENERATED MODULESCRIPT  •  TAP CODE TO COPY",TextColor3=Color3.fromRGB(240,245,255),TextSize=12,TextXAlignment=Enum.TextXAlignment.Left,ZIndex=21},outputPanel)
+local closeOutput=make("TextButton",{Position=UDim2.new(1,-42,0,7),Size=UDim2.fromOffset(32,30),Text="X",BackgroundColor3=Color3.fromRGB(45,52,70),TextColor3=Color3.new(1,1,1),Font=Enum.Font.GothamBold,TextSize=13,BorderSizePixel=0,ZIndex=21},outputPanel)
+make("UICorner",{CornerRadius=UDim.new(0,8)},closeOutput)
+local codeBox=make("TextBox",{Name="GeneratedSource",Position=UDim2.fromOffset(10,44),Size=UDim2.new(1,-20,1,-54),BackgroundColor3=Color3.fromRGB(20,25,37),BorderSizePixel=0,ClearTextOnFocus=false,MultiLine=true,TextWrapped=false,TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,Font=Enum.Font.Code,TextSize=10,TextColor3=Color3.fromRGB(205,220,245),Text="",TextEditable=true,ZIndex=21},outputPanel)
+make("UICorner",{CornerRadius=UDim.new(0,8)},codeBox)
+make("UIPadding",{PaddingTop=UDim.new(0,8),PaddingLeft=UDim.new(0,8),PaddingRight=UDim.new(0,8)},codeBox)
+closeOutput.Activated:Connect(function() outputPanel.Visible=false end)
+
 local function newPreview()
     if previewFolder then previewFolder:Destroy() end
     previewFolder = make("Folder", {Name="AetherForge_LocalPreview"}, workspace)
@@ -250,6 +281,8 @@ generate.Activated:Connect(function()
     elseif string.find(lower,"aura") then inferred="Aura"
     elseif string.find(lower,"fireball") or string.find(lower,"projectile") then inferred="Fireball" end
     preview(inferred,description)
+    codeBox.Text=buildModuleSource(inferred,description)
+    outputPanel.Visible=true
     generate.Text="GENERATE  •  PREVIEW IN WORLD"
     busy=false
 end)
