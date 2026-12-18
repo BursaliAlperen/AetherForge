@@ -10,7 +10,9 @@ local player = Players.LocalPlayer
 local bridge = ReplicatedStorage:WaitForChild("AetherForge", 20)
 if not bridge then warn("[AetherForge] Server bridge missing."); return end
 local fetch = bridge:WaitForChild("FetchManifest", 20)
+local generateAI = bridge:WaitForChild("GenerateVFX", 20)
 if not fetch then warn("[AetherForge] FetchManifest missing."); return end
+if not generateAI then warn("[AetherForge] GenerateVFX remote missing."); return end
 
 local COLORS = {
     Beam = Color3.fromRGB(80, 190, 255),
@@ -206,12 +208,19 @@ local function makeBurst(parent, at, color, amount, textureId, flipbook)
     Debris:AddItem(anchor, 3)
 end
 
-local function preview(kind, textPrompt)
+local function preview(kind, textPrompt, aiSpec)
     local character = player.Character
     local root = character and character:FindFirstChild("HumanoidRootPart")
     if not root then info.Text="Character not ready. Spawn first."; return end
     local folder = newPreview()
     local color = COLORS[kind] or COLORS.Fireball
+    if aiSpec and type(aiSpec.colorRGB) == "table" and #aiSpec.colorRGB == 3 then
+        color = Color3.fromRGB(
+            math.clamp(tonumber(aiSpec.colorRGB[1]) or 255, 0, 255),
+            math.clamp(tonumber(aiSpec.colorRGB[2]) or 105, 0, 255),
+            math.clamp(tonumber(aiSpec.colorRGB[3]) or 35, 0, 255)
+        )
+    end
     local category = ({Beam="beam",Crater="impact",Fireball="flame",Shockwave="impact",["Flame Rain"]="flame",Aura="aura"})[kind]
     local chosenAsset
     for _, asset in ipairs(textureAssets) do
@@ -288,19 +297,31 @@ generate.Activated:Connect(function()
     local description=prompt.Text
     if #description:gsub("%s","") < 3 then info.Text="Write a short effect prompt first."; return end
     busy=true
-    generate.Text="BUILDING PREVIEW..."
-    local lower=string.lower(description)
+    generate.Text="ASKING GEMINI..."
+    info.Text="Sending prompt to the secure AI gateway..."
     local inferred=selectedType
-    if string.find(lower,"shockwave") then inferred="Shockwave"
-    elseif string.find(lower,"crater") then inferred="Crater"
-    elseif string.find(lower,"beam") or string.find(lower,"laser") then inferred="Beam"
-    elseif string.find(lower,"rain") or string.find(lower,"meteor") then inferred="Flame Rain"
-    elseif string.find(lower,"aura") then inferred="Aura"
-    elseif string.find(lower,"fireball") or string.find(lower,"projectile") then inferred="Fireball" end
-    preview(inferred,description)
+    local aiSpec=nil
+    local aiOK, aiResult=pcall(function()
+        return generateAI:InvokeServer(description, selectedType)
+    end)
+    if aiOK and type(aiResult)=="table" and aiResult.ok==true and type(aiResult.spec)=="table" then
+        aiSpec=aiResult.spec
+        inferred=aiSpec.effectType or selectedType
+        info.Text="Gemini AI design received • "..inferred.." • "..tostring(aiResult.model or "Gemini")
+    else
+        local reason = (type(aiResult)=="table" and aiResult.error) or tostring(aiResult)
+        info.Text="AI unavailable: "..tostring(reason).." | Local template fallback."
+        warn("[AetherForge] Gemini generation unavailable:", reason)
+    end
+    preview(inferred,description,aiSpec)
     codeBox.Text=buildModuleSource(inferred,description)
+    if aiSpec then
+        local rgb=aiSpec.colorRGB or {255,105,35}
+        local layers=type(aiSpec.visualLayers)=="table" and table.concat(aiSpec.visualLayers,", ") or "Core, particles"
+        codeBox.Text=codeBox.Text.."\n-- Gemini palette RGB: "..table.concat(rgb,", ").."\n-- Gemini scale: "..tostring(aiSpec.scale).." | particles: "..tostring(aiSpec.particleCount).."\n-- Gemini layers: "..layers.."\n-- Design: "..tostring(aiSpec.designNotes or "")
+    end
     outputPanel.Visible=true
-    generate.Text="GENERATE  •  PREVIEW IN WORLD"
+    generate.Text="GENERATE  •  AI + WORLD PREVIEW"
     busy=false
 end)
 
