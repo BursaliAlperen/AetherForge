@@ -21,19 +21,13 @@ type Quality = "High" | "Ultra" | "Extreme";
 type Slot = "Z" | "X" | "C" | "V" | "B" | "M2";
 type LayerKind = "ParticleEmitter" | "Beam" | "Trail" | "NeonRing" | "CoreFlash";
 type TextureKey = "Smoke" | "Impact" | "Spark" | "Beam" | "BeamAlt" | "Inferno" | "BaseplateStud";
-
-interface Layer {
-  name: string; kind: LayerKind; textureKey: TextureKey;
-  lightEmission: number; lightInfluence: number; brightness: number; zOffset: number;
-  emitCount: number; lifetime: number; speed: number; sizeStart: number; sizeEnd: number; rate: number;
-}
-interface Skill {
-  slot: Slot; name: string; effectType: string; damage: number; cooldown: number;
-  primaryColor: string; secondaryColor: string; layers: Layer[];
-}
 interface GenerateBody { element: ElementName; quality: Quality; prompt?: string; }
 
-const ELEMENTS: ElementName[] = ["EARTH","FIRE","ICE","LIGHTNING","VOID","WATER","WIND"];
+const ELEMENTS: ElementName[] = [
+  "FIRE","ICE","LIGHTNING","WATER","WIND","EARTH","VOID","SOLAR","LUNAR","PLASMA","SHADOW",
+  "LIGHT","CRYSTAL","MAGMA","NATURE","BLOOD","GRAVITY","TIME","SPACE","SOUND","POISON",
+  "METAL","SAND","STORM","SPIRIT","ARCANE","ASTRAL","DRAGON","PHOENIX","FROST","CURSE","COSMIC"
+];
 const QUALITIES: Quality[] = ["High","Ultra","Extreme"];
 const SLOTS: Slot[] = ["Z","X","C","V","B","M2"];
 const KINDS: LayerKind[] = ["ParticleEmitter","Beam","Trail","NeonRing","CoreFlash"];
@@ -93,7 +87,7 @@ const OUTPUT_SCHEMA = {
   required: ["element","style","quality","skills"],
   additionalProperties: false,
 };
-const RESPONSE_FORMAT = { type: "json_schema", json_schema: OUTPUT_SCHEMA };
+const RESPONSE_FORMAT = { type: "json_schema", schema: OUTPUT_SCHEMA };
 
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
@@ -125,7 +119,7 @@ function hash(text: string): number {
   return h >>> 0;
 }
 function seeded(seed: number, offset: number, min: number, max: number): number {
-  let x = (seed + Math.imul(offset + 1, 0x9e3779b1)) >>> 0;
+  let x = (seed + Math.imul(offset + 1,0x9e3779b1)) >>> 0;
   x ^= x >>> 16; x = Math.imul(x,0x7feb352d); x ^= x >>> 15; x = Math.imul(x,0x846ca68b); x ^= x >>> 16;
   return min + ((x >>> 0) / 4294967295) * (max-min);
 }
@@ -133,30 +127,28 @@ function fallbackTexture(element: ElementName, kind: LayerKind, index: number): 
   if (kind === "Beam") return index % 2 ? "BeamAlt" : "Beam";
   if (kind === "Trail") return index % 2 ? "Spark" : "BeamAlt";
   if (kind === "NeonRing" || kind === "CoreFlash") return "Impact";
-  if (element === "FIRE" || element === "MAGMA" || element === "PHOENIX" || element === "DRAGON") return index % 3 ? "Spark" : "Inferno";
-  if (element === "ICE" || element === "FROST" || element === "CRYSTAL") return index % 2 ? "BeamAlt" : "Impact";
-  if (element === "WATER" || element === "NATURE" || element === "POISON") return index % 2 ? "Smoke" : "Spark";
-  if (element === "VOID" || element === "SHADOW" || element === "CURSE" || element === "COSMIC") return index % 2 ? "BeamAlt" : "Smoke";
+  if (["FIRE","MAGMA","PHOENIX","DRAGON"].includes(element)) return index % 3 ? "Spark" : "Inferno";
+  if (["ICE","FROST","CRYSTAL"].includes(element)) return index % 2 ? "BeamAlt" : "Impact";
+  if (["WATER","NATURE","POISON"].includes(element)) return index % 2 ? "Smoke" : "Spark";
+  if (["VOID","SHADOW","CURSE","COSMIC"].includes(element)) return index % 2 ? "BeamAlt" : "Smoke";
   return index % 2 ? "Spark" : "Impact";
 }
-function repairLayer(raw: unknown, element: ElementName, quality: Quality, prompt: string, slot: Slot, index: number): Layer {
+function repairLayer(raw: unknown, element: ElementName, quality: Quality, prompt: string, slot: Slot, index: number) {
   const seed = hash(element + "|" + quality + "|" + prompt + "|" + slot + "|" + index);
   const v = raw && typeof raw === "object" ? raw as Record<string,unknown> : {};
   const kind = oneOf(v.kind,KINDS) ? v.kind : KINDS[seed % KINDS.length];
-  const textureKey = oneOf(v.textureKey,TEXTURES) && v.textureKey !== "BaseplateStud"
-    ? v.textureKey : fallbackTexture(element,kind,index);
+  const textureKey = oneOf(v.textureKey,TEXTURES) && v.textureKey !== "BaseplateStud" ? v.textureKey : fallbackTexture(element,kind,index);
   const q = quality === "High" ? 0.88 : quality === "Extreme" ? 1.28 : 1;
   return {
-    name: cleanText(v.name, element + " " + slot + " Detail " + index,64),
-    kind,
-    textureKey,
+    name: cleanText(v.name,element + " " + slot + " Detail " + index,64),
+    kind, textureKey,
     lightEmission: clamp(v.lightEmission,0,1,seeded(seed,1,0.65,1)),
     lightInfluence: clamp(v.lightInfluence,0,1,seeded(seed,2,0,0.25)),
     brightness: clamp(v.brightness,0.1,8,seeded(seed,3,2.5,7.5)),
     zOffset: clamp(v.zOffset,-10,10,seeded(seed,4,-1.5,1.5)),
     emitCount: Math.max(1,Math.round(clamp(v.emitCount,1,100,seeded(seed,5,5,28)))),
     lifetime: clamp(v.lifetime,0.05,10,seeded(seed,6,0.25,1.25)),
-    speed: clamp(v.speed,0,100,seeded(seed,7,kind === "CoreFlash" || kind === "NeonRing" ? 0 : 4,kind === "CoreFlash" || kind === "NeonRing" ? 0 : 42)),
+    speed: clamp(v.speed,0,100,seeded(seed,7,(kind==="CoreFlash"||kind==="NeonRing")?0:4,(kind==="CoreFlash"||kind==="NeonRing")?0:42)),
     sizeStart: clamp(v.sizeStart,0,50,seeded(seed,8,1,9)*q),
     sizeEnd: clamp(v.sizeEnd,0,50,seeded(seed,9,0.05,2.5)*q),
     rate: clamp(v.rate,0,1000,0),
@@ -177,107 +169,34 @@ function extractObject(result: unknown): unknown {
   if (typeof result === "string") return JSON.parse(result);
   throw new Error("Workers AI returned no JSON object");
 }
-const ELEMENT_COLORS: Record<string,[string,string]> = {
-  EARTH: ["#B87943","#F2D19B"],
-  FIRE: ["#FF542E","#FFD166"],
-  ICE: ["#66D9FF","#E9FAFF"],
-  LIGHTNING: ["#B58CFF","#F6F0FF"],
-  VOID: ["#542B87","#D9B8FF"],
-  WATER: ["#238DFF","#A8F2FF"],
-  WIND: ["#58DDB4","#E1FFF5"],
-};
-const FALLBACK_SKILL_DESIGNS: Array<{name:string;effectType:string;damage:number;cooldown:number}> = [
-  {name:"Opening Pulse",effectType:"Projectile",damage:18,cooldown:4},
-  {name:"Rising Breaker",effectType:"RisingBurst",damage:24,cooldown:7},
-  {name:"Spiral Lance",effectType:"PiercingBeam",damage:30,cooldown:9},
-  {name:"Dominion Field",effectType:"AreaField",damage:34,cooldown:12},
-  {name:"Cataclysm",effectType:"ImpactDetonation",damage:48,cooldown:18},
-  {name:"Arcane Finale",effectType:"UltimateBurst",damage:65,cooldown:28},
-];
-const FALLBACK_KIND_SEQUENCES: LayerKind[][] = [
-  ["CoreFlash","Trail","ParticleEmitter","Beam","ParticleEmitter","NeonRing","ParticleEmitter","Trail","ParticleEmitter","CoreFlash"],
-  ["NeonRing","ParticleEmitter","Trail","ParticleEmitter","Beam","ParticleEmitter","CoreFlash","Trail","ParticleEmitter","NeonRing"],
-  ["Beam","Trail","ParticleEmitter","CoreFlash","Beam","ParticleEmitter","NeonRing","ParticleEmitter","Trail","CoreFlash"],
-  ["NeonRing","Beam","ParticleEmitter","Trail","ParticleEmitter","CoreFlash","ParticleEmitter","Beam","ParticleEmitter","NeonRing"],
-  ["CoreFlash","ParticleEmitter","NeonRing","Trail","Beam","ParticleEmitter","Trail","ParticleEmitter","NeonRing","CoreFlash"],
-  ["CoreFlash","Beam","Trail","ParticleEmitter","NeonRing","Beam","ParticleEmitter","CoreFlash","Trail","NeonRing"],
-];
-const FALLBACK_LAYER_NAMES = ["Opening core","Primary shape","Directional motion","Energy contour","Secondary motion","Shock ring","Atmosphere","Micro fragments","Impact accent","Residual glow"];
-
-function deterministicFallback(element: ElementName, quality: Quality, prompt: string) {
-  const [primaryColor,secondaryColor] = ELEMENT_COLORS[element] || ["#FFFFFF","#B9C7FF"];
-  const skills = FALLBACK_SKILL_DESIGNS.map((design,skillIndex) => {
-    const slot = SLOTS[skillIndex];
-    const layers = Array.from({length:10},(_,layerIndex) => {
-      const kind = FALLBACK_KIND_SEQUENCES[skillIndex][layerIndex];
-      const textureKey = fallbackTexture(element,kind,layerIndex+1);
-      return repairLayer({
-        name: slot + " " + FALLBACK_LAYER_NAMES[layerIndex],
-        kind,
-        textureKey,
-      },element,quality,prompt,slot,layerIndex+1);
-    });
-    return {
-      slot,
-      name: element + " " + design.name,
-      effectType: design.effectType,
-      damage: design.damage,
-      cooldown: design.cooldown,
-      primaryColor,
-      secondaryColor,
-      layers,
-    };
-  });
-  return {element,style:"Anime Stylized" as const,quality,skills};
-}
-
 function normalizeModel(raw: unknown, element: ElementName, quality: Quality, prompt: string) {
-  const fallback = deterministicFallback(element,quality,prompt);
-  if (!raw || typeof raw !== "object") return fallback;
+  if (!raw || typeof raw !== "object") throw new Error("AI response is not an object");
   const root = raw as Record<string,unknown>;
-  const incoming = Array.isArray(root.skills) ? root.skills as unknown[] : [];
+  if (!Array.isArray(root.skills) || root.skills.length !== 6) throw new Error("AI must return six skills");
+  const incoming = root.skills as unknown[];
   const usedNames = new Set<string>();
-  const usedStructures = new Set<string>();
-  const normalized: Skill[] = [];
-
-  for (let skillIndex=0;skillIndex<SLOTS.length;skillIndex++) {
-    const slot = SLOTS[skillIndex];
-    const base = fallback.skills[skillIndex];
+  const normalized: Array<Record<string,unknown>> = [];
+  for (const slot of SLOTS) {
     const item = incoming.find(x => x && typeof x === "object" && (x as Record<string,unknown>).slot === slot) as Record<string,unknown> | undefined;
-    if (!item) {
-      normalized.push(base);
-      usedNames.add(base.name.toLowerCase());
-      usedStructures.add(base.layers.map(l=>l.kind+":"+l.textureKey+":"+Math.round(l.emitCount/3)).join("|"));
-      continue;
-    }
-
-    const rawLayers = Array.isArray(item.layers) ? item.layers as unknown[] : [];
-    const layers = Array.from({length:10},(_,index)=>repairLayer(rawLayers[index],element,quality,prompt,slot,index+1));
+    if (!item) throw new Error("AI omitted skill slot " + slot);
+    if (!Array.isArray(item.layers) || item.layers.length !== 10) throw new Error("AI skill " + slot + " must contain ten original layers");
+    const baseName = cleanText(item.name,element + " " + slot + " Technique",48);
+    const name = usedNames.has(baseName.toLowerCase()) ? baseName + " " + slot : baseName;
+    usedNames.add(name.toLowerCase());
+    const layers = item.layers.map((layer,index)=>repairLayer(layer,element,quality,prompt,slot,index+1));
     const signature = layers.map(l=>l.kind+":"+l.textureKey+":"+Math.round(l.emitCount/3)).join("|");
-    if (usedStructures.has(signature)) {
-      normalized.push(base);
-      usedNames.add(base.name.toLowerCase());
-      usedStructures.add(base.layers.map(l=>l.kind+":"+l.textureKey+":"+Math.round(l.emitCount/3)).join("|"));
-      continue;
-    }
-    usedStructures.add(signature);
-
-    const baseName = cleanText(item.name,base.name,48);
-    const uniqueName = usedNames.has(baseName.toLowerCase()) ? baseName + " " + slot : baseName;
-    usedNames.add(uniqueName.toLowerCase());
-    const [defaultPrimary,defaultSecondary] = ELEMENT_COLORS[element] || ["#FFFFFF","#B9C7FF"];
+    if (normalized.some(s=>s.signature===signature)) throw new Error("AI returned duplicate VFX structures; retry for a distinct skill set");
     normalized.push({
-      slot,
-      name: uniqueName,
-      effectType: cleanText(item.effectType,base.effectType,40),
-      damage: clamp(item.damage,0,500,base.damage),
-      cooldown: clamp(item.cooldown,0.25,120,base.cooldown),
-      primaryColor: typeof item.primaryColor==="string" && /^#[0-9a-fA-F]{6}$/.test(item.primaryColor) ? item.primaryColor : defaultPrimary,
-      secondaryColor: typeof item.secondaryColor==="string" && /^#[0-9a-fA-F]{6}$/.test(item.secondaryColor) ? item.secondaryColor : defaultSecondary,
+      slot, name, signature,
+      effectType: cleanText(item.effectType,"Original "+element+" Form",40),
+      damage: clamp(item.damage,0,500,20),
+      cooldown: clamp(item.cooldown,0.25,120,5),
+      primaryColor: typeof item.primaryColor==="string" && /^#[0-9a-fA-F]{6}$/.test(item.primaryColor) ? item.primaryColor : "#FFFFFF",
+      secondaryColor: typeof item.secondaryColor==="string" && /^#[0-9a-fA-F]{6}$/.test(item.secondaryColor) ? item.secondaryColor : "#B9C7FF",
       layers,
     });
   }
-  return {element,style:"Anime Stylized" as const,quality,skills:normalized};
+  return {element,style:"Anime Stylized",quality,skills:normalized.map(({signature,...skill})=>skill)};
 }
 function systemPrompt(body: GenerateBody): string {
   return [
@@ -287,21 +206,19 @@ function systemPrompt(body: GenerateBody): string {
     "Generate exactly six independently designed skills in slot order Z, X, C, V, B, M2. Each must have exactly ten original visual layers.",
     "Every skill must have a different silhouette, motion language, spatial layout, timing rhythm, and layer composition. Do not reuse the same layer sequence, counts, or effectType. Do not merely recolor another skill.",
     "Think through each skill as a designed visual event: anticipation, main shape, directional motion, secondary motion, energy contour, fragments, atmosphere, impact, residual particles, final accent. Choose and arrange those roles differently per skill; these are design considerations, not fixed layer presets.",
-    "Use only these layer kinds: ParticleEmitter, Beam, Trail, NeonRing, CoreFlash. All output is VFX only. Never create sound, animation, UI, gameplay code, damage scripts, or 3D mesh models.",
-    "Use only verified texture keys: Smoke, Impact, Spark, Beam, BeamAlt, Inferno, BaseplateStud. Never output raw asset IDs. Prefer not to use BaseplateStud as a particle sprite.",
-    "Each layer must define all fields. emitCount must be an integer >= 1; never output Emit(0). Keep numeric values in the schema ranges.",
-    "Use detailed, specific layer names and meaningful numeric differences. Keep the visual style consistently Anime Stylized: sharp readable silhouettes, layered glow, crisp high-contrast cores, controlled particles, intentional negative space, cohesive elemental palette.",
-    "The selected element is "+body.element+". Its elemental identity must be unmistakable in the physics and shapes, not just color.",
-    "The seven supported elements are: "+ELEMENTS.join(", ")+".",
+    "VFX ONLY. No sounds, animations, UI, combat code, damage scripts, or mesh models. Use only ParticleEmitter, Beam, Trail, NeonRing, CoreFlash.",
+    "Use only verified texture keys: Smoke, Impact, Spark, Beam, BeamAlt, Inferno, BaseplateStud. Never output raw asset IDs. Do not use BaseplateStud as a particle sprite.",
+    "Every layer must define all fields. emitCount must be an integer >= 1. Keep numeric values within the schema ranges.",
+    "Keep the art direction Anime Stylized: sharp readable silhouettes, layered glow, crisp high-contrast cores, controlled particles, intentional negative space, cohesive elemental palette.",
+    "The selected element is "+body.element+". Its identity must be unmistakable in physics and shapes, not just color.",
+    "All supported elements: "+ELEMENTS.join(", ")+".",
     "Quality "+body.quality+": "+(body.quality==="High"?"clean efficient composition, moderate particle density":body.quality==="Ultra"?"dense multi-pass composition, refined motion and strong silhouettes":"extreme detail, carefully layered micro-particles, multiple spatial planes, premium anime impact design")+".",
-    "Slot intent is loose guidance only: Z quick signature technique, X directional/cleaving technique, C sustained field or control technique, V defensive or spatial technique, B large construct or multi-stage technique, M2 ultimate. Invent a distinct visual concept for each.",
+    "Slot intent is loose guidance only: Z quick signature technique, X directional technique, C field/control, V defensive/spatial, B large construct, M2 ultimate. Invent a different visual concept for each slot.",
     "Element: "+body.element+". Quality: "+body.quality+". User brief: "+(body.prompt||"Invent a coherent six-skill moveset for this element."),
   ].join("\n");
 }
 async function generate(env: Env, body: GenerateBody) {
-  const fallback = deterministicFallback(body.element,body.quality,body.prompt||"");
-  if (!env.AI) return fallback;
-  try {
+  if (!env.AI) throw new Error("Workers AI binding is not configured");
   const model = body.quality==="High" ? (env.AI_MODEL_HIGH||MODEL_HIGH) :
     body.quality==="Extreme" ? (env.AI_MODEL_EXTREME||MODEL_EXTREME) : (env.AI_MODEL_ULTRA||MODEL_ULTRA);
   const result = await env.AI.run(model,{
@@ -314,9 +231,6 @@ async function generate(env: Env, body: GenerateBody) {
     temperature: 0.92,
   });
   return normalizeModel(extractObject(result),body.element,body.quality,body.prompt||"");
-  } catch {
-    return fallback;
-  }
 }
 const requestBuckets = new Map<string,{start:number;count:number}>();
 function rateAllowed(ip: string): boolean {
@@ -324,9 +238,7 @@ function rateAllowed(ip: string): boolean {
   const current = requestBuckets.get(ip);
   if (!current || now-current.start >= RATE_WINDOW_MS) {
     requestBuckets.set(ip,{start:now,count:1});
-    if (requestBuckets.size > 1000) {
-      for (const [key,value] of requestBuckets) if (now-value.start >= RATE_WINDOW_MS) requestBuckets.delete(key);
-    }
+    if (requestBuckets.size > 1000) for (const [key,value] of requestBuckets) if (now-value.start >= RATE_WINDOW_MS) requestBuckets.delete(key);
     return true;
   }
   if (current.count >= RATE_MAX) return false;
@@ -339,7 +251,7 @@ export default {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/v1/")) return legacyWorker.fetch(request,env);
     if (request.method==="GET" && url.pathname==="/health") {
-      return json({ok:true,status:"ok",service:"AetherForge Magic Lab",provider:"Cloudflare Workers AI",configured:Boolean(env.AI),models:{
+      return json({status:"ok",service:"AetherForge Magic Lab",provider:"Cloudflare Workers AI",configured:Boolean(env.AI),models:{
         High:env.AI_MODEL_HIGH||MODEL_HIGH,Ultra:env.AI_MODEL_ULTRA||MODEL_ULTRA,Extreme:env.AI_MODEL_EXTREME||MODEL_EXTREME
       },supportedElements:ELEMENTS.length,aiBinding:Boolean(env.AI)});
     }
@@ -351,9 +263,7 @@ export default {
     const len = Number(request.headers.get("Content-Length")||0);
     if (len>MAX_BODY_BYTES) return json({error:"Request body too large"},413);
     const ip = request.headers.get("CF-Connecting-IP")||"unknown";
-    try {
-      if (!rateAllowed(ip)) return json({error:"Rate limit exceeded"},429);
-    } catch { return json({error:"Rate limiter unavailable"},503); }
+    if (!rateAllowed(ip)) return json({error:"Rate limit exceeded"},429);
     let raw: string;
     try { raw=await request.text(); } catch { return json({error:"Could not read request"},400); }
     if (new TextEncoder().encode(raw).byteLength>MAX_BODY_BYTES) return json({error:"Request body too large"},413);
@@ -371,8 +281,8 @@ export default {
     try {
       const result=await generate(env,requestBody);
       return json(result);
-    } catch {
-      return json(deterministicFallback(requestBody.element,requestBody.quality,requestBody.prompt||""));
+    } catch (error) {
+      return json({error:"Workers AI generation failed; Roblox will use its local procedural fallback",detail:String(error).slice(0,500),provider:"Cloudflare Workers AI"},502);
     }
   }
 };
