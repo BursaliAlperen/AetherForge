@@ -180,7 +180,10 @@ function deterministicFallback(element: ElementName, quality: Quality) {
 function extractModelObject(result: unknown): unknown {
   if (result && typeof result === "object") {
     const record = result as Record<string, unknown>;
-    if (record.response && typeof record.response === "string") return JSON.parse(record.response);
+    if (record.response && typeof record.response === "string") {
+      const content = record.response.replace(/^\\s*```(?:json)?\\s*/i, "").replace(/\\s*```\\s*$/, "");
+      return JSON.parse(content);
+    }
     const choices = record.choices;
     if (Array.isArray(choices) && choices[0] && typeof choices[0] === "object") {
       const message = (choices[0] as Record<string, unknown>).message as Record<string, unknown> | undefined;
