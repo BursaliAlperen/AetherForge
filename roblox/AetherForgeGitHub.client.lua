@@ -85,7 +85,7 @@ make("UICorner",{CornerRadius=UDim.new(0,10)},viewport)
 local world=make("WorldModel",{},viewport)
 local camera=Instance.new("Camera"); camera.Parent=viewport; viewport.CurrentCamera=camera
 camera.CFrame=CFrame.lookAt(Vector3.new(0,8,25),Vector3.new(0,5,0))
-local previewHint=make("TextLabel",{BackgroundTransparency=1,Position=UDim2.new(0,12,.66,45),Size=UDim2.new(1,-24,0,18),Text="2D sprites only • no character or visible geometry",Font=Enum.Font.Gotham,TextSize=10,TextColor3=Color3.fromRGB(120,133,154),TextXAlignment=Enum.TextXAlignment.Left},right)
+local previewHint=make("TextLabel",{BackgroundTransparency=1,Position=UDim2.new(0,12,.66,45),Size=UDim2.new(1,-270,0,18),Text="2D sprites only • no character or visible geometry",Font=Enum.Font.Gotham,TextSize=10,TextColor3=Color3.fromRGB(120,133,154),TextXAlignment=Enum.TextXAlignment.Left},right)
 local previewControls=make("Frame",{BackgroundTransparency=1,AnchorPoint=Vector2.new(1,0),Position=UDim2.new(1,-10,.66,42),Size=UDim2.fromOffset(250,24)},right)
 make("UIListLayout",{FillDirection=Enum.FillDirection.Horizontal,HorizontalAlignment=Enum.HorizontalAlignment.Right,Padding=UDim.new(0,4)},previewControls)
 local zoomOut=actionButton("−",Color3.fromRGB(105,120,145),previewControls,.13)
@@ -102,17 +102,6 @@ local copy=actionButton("SELECT / COPY CODE",Color3.fromRGB(65,112,210),codeActi
 local saveModule=actionButton("MODULE INFO",Color3.fromRGB(105,120,145),codeActions,.34)
 local status=make("TextLabel",{BackgroundTransparency=1,Position=UDim2.new(0,12,1,-22),Size=UDim2.new(1,-24,0,16),Text="Connecting to server...",Font=Enum.Font.Gotham,TextSize=9,TextColor3=Color3.fromRGB(120,133,154),TextXAlignment=Enum.TextXAlignment.Left},right)
 
-local function clearWorld()
- for _,v in ipairs(world:GetChildren()) do v:Destroy() end
-end
-local function p3(name,size,cf,color,shape,material)
- local p=Instance.new("Part"); p.Name=name; p.Anchored=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.CastShadow=false
- p.Size=size; p.CFrame=cf; p.Color=color; p.Material=material or Enum.Material.Neon; p.Shape=shape or Enum.PartType.Block; p.Parent=world; return p
-end
-local function ring(name,radius,color,y,thickness)
- local p=p3(name,Vector3.new(radius*2,thickness,radius*2),CFrame.new(0,y,0),color,Enum.PartType.Cylinder)
- p.CFrame=p.CFrame*CFrame.Angles(0,0,math.rad(90)); return p
-end
 local previewEmitters={}
 local previewScale=1
 local emitView=false
@@ -235,7 +224,7 @@ local function runAI(mode)
  message(text,false)
  table.insert(historyEntries,{prompt=text,kind=selectedType,mode=mode,at=os.date("%H:%M:%S")})
  local query=text
- if mode=="improve" then query="Improve and significantly refine this Roblox VFX design. Add more visual depth, distinct layered shapes, richer motion and better composition while keeping it performant. Existing idea: "..text end
+ if mode=="improve" then local prior=currentSpec and type(currentSpec.visualLayers)=="table" and table.concat(currentSpec.visualLayers,", ") or "none"; query="IMPROVE this existing Roblox 2D ParticleEmitter effect substantially. Do not use 3D geometry. Add 5–8 distinct sprite layers, richer motion, timing, curves and contrast. Existing layers: "..prior..". Original concept: "..text end
  status.Text="Contacting free Cloudflare Workers AI..."
  local ok,result=pcall(function() return generateAI:InvokeServer(query,selectedType,mode) end)
  local spec=nil
