@@ -6,7 +6,6 @@
 -- Pure ASCII Luau.
 
 local HttpService = game:GetService("HttpService")
-local RunService = game:GetService("RunService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -42,7 +41,7 @@ local latestGenerationIds = {}
 local respawnToken = 0
 local lastSpawnCF = CFrame.new(0, 4.09, -14)
 local diedConn = nil
-local workerMode = "LOCAL"
+local workerMode = "AI CONNECTING"
 
 local verifiedTexSet = {}
 for _, id in pairs(TextureLibrary.Verified) do
@@ -58,12 +57,6 @@ local function getWorkerSecretHeader()
 	if ok and header then
 		return header
 	end
-	if RunService:IsStudio() then
-		local localSecret = tostring(script:GetAttribute("WorkerSecret") or "")
-		if #localSecret >= 24 then
-			return "Bearer " .. localSecret
-		end
-	end
 	return nil
 end
 
@@ -74,21 +67,20 @@ if workerSecretHeader then
 		Endpoint = WORKER_BASE_URL .. "/generate-skill",
 		SecretHeader = workerSecretHeader,
 		TextureLibrary = TextureLibrary,
-		Fallback = function(payload, reason)
-			return SkillGenerator.Generate(payload.prompt, {
-				element = payload.element,
-				quality = payload.quality,
-				mode = payload.mode,
-			})
+		Fallback = function(_payload, reason)
+			return nil, reason
 		end,
 		Cooldown = GEN_COOLDOWN,
-		Timeout = 12,
+		Timeout = 25,
 	})
 end
 
 local function checkWorkerHealth()
 	if not workerBridge then
-		workerMode = "LOCAL"
+		workerMode = "AI OFFLINE"
+		for _, player in ipairs(Players:GetPlayers()) do
+			evWorkerStatus:FireClient(player, { kind = "worker", mode = workerMode })
+		end
 		return false
 	end
 	local ok, response = pcall(function()
@@ -101,10 +93,13 @@ local function checkWorkerHealth()
 	end)
 	if ok and response and response.Success then
 		workerMode = "CF READY"
-		return true
+	else
+		workerMode = "AI OFFLINE"
 	end
-	workerMode = "LOCAL"
-	return false
+	for _, player in ipairs(Players:GetPlayers()) do
+		evWorkerStatus:FireClient(player, { kind = "worker", mode = workerMode })
+	end
+	return workerMode == "CF READY"
 end
 
 local function colorFromHex(value, fallback)
@@ -130,7 +125,8 @@ local function workerSpecToPack(data, promptText)
 	local qualityName = tostring(data.quality or "Ultra")
 	local pack = {
 		prompt = tostring(promptText or ""),
-		element = resolvedEl,
+		element = data.element or resolvedEl,
+		category = tostring(data.category or "Original VFX"),
 		style = "Anime Stylized",
 		quality = qualityName,
 		skills = {},
@@ -157,7 +153,7 @@ local function workerSpecToPack(data, promptText)
 				kind = WORKER_KIND_MAP[layer.kind] or "Emitter",
 				textureRole = layer.textureKey,
 				texture = textureId,
-				offset = Vector3.new(math.cos(phase) * radius, ((layerIndex % 5) - 2) * 0.72 + math.sin(phase) * 0.35, math.clamp(tonumber(layer.zOffset) or 0, -10, 10) * 0.12),
+				offset = Vector3.new(math.clamp(tonumber(layer.offsetX) or math.cos(phase) * radius, -30, 30), math.clamp(tonumber(layer.offsetY) or ((layerIndex % 5) - 2) * 0.72, -30, 30), math.clamp(tonumber(layer.offsetZ) or (tonumber(layer.zOffset) or 0) * 0.12, -30, 30)),
 				colorMode = "PrimaryToAccent",
 				emitCount = math.clamp(math.floor((tonumber(layer.emitCount) or 1) + 0.5), 1, 60),
 				rate = math.clamp(math.floor(tonumber(layer.rate) or 0), 0, 1000),
@@ -169,22 +165,22 @@ local function workerSpecToPack(data, promptText)
 				sizeStart = math.max(0.05, startSize),
 				sizeMid = math.max(0.05, (startSize + endSize) * 0.5),
 				sizeEnd = math.max(0.1, endSize),
-				spread = Vector2.new(22 + ((layerIndex * 17 + skillIndex * 9) % 58), 18 + ((layerIndex * 13 + skillIndex * 11) % 54)),
-				rotSpeedMin = -70 - ((layerIndex * 19 + skillIndex * 7) % 120),
-				rotSpeedMax = 70 + ((layerIndex * 23 + skillIndex * 5) % 150),
+				spread = Vector2.new(math.clamp(tonumber(layer.spreadX) or 42, 0, 180), math.clamp(tonumber(layer.spreadY) or 42, 0, 180)),
+				rotSpeedMin = math.clamp((tonumber(layer.rotation) or -90) - 90, -360, 360),
+				rotSpeedMax = math.clamp((tonumber(layer.rotation) or 90) + 90, -360, 360),
 				acceleration = Vector3.new(math.cos(phase) * 3.2, math.sin(phase) * 4.5, 0),
 				orientation = (layerIndex % 3 == 0) and "VelocityParallel" or "FacingCamera",
-				drag = 1.0 + ((layerIndex + skillIndex) % 5) * 0.42,
+				drag = math.clamp(tonumber(layer.drag) or 1.4, 0, 20),
 				brightness = math.clamp(tonumber(layer.brightness) or 5, 0.1, 8),
 				lightEmission = math.clamp(tonumber(layer.lightEmission) or 0.8, 0, 1),
 				lightInfluence = math.clamp(tonumber(layer.lightInfluence) or 0.2, 0, 1),
 				zOffset = math.clamp(tonumber(layer.zOffset) or 0, -10, 10),
-				delay = (layerIndex - 1) * 0.024,
+				delay = math.clamp(tonumber(layer.delay) or ((layerIndex - 1) * 0.024), 0, 8),
 				duration = life,
-				width0 = math.max(0.2, startSize * (0.42 + (layerIndex % 4) * 0.12)),
-				width1 = math.max(0.05, endSize * 0.28),
-				beamLength = math.max(4, speed * (1.1 + (skillIndex % 3) * 0.42)),
-				arcHeight = ((layerIndex % 5) - 2) * 1.15,
+				width0 = math.clamp(tonumber(layer.width0) or startSize * 0.6, 0.05, 30),
+				width1 = math.clamp(tonumber(layer.width1) or endSize * 0.28, 0.01, 20),
+				beamLength = math.clamp(tonumber(layer.beamLength) or math.max(4, speed * 1.1), 0, 80),
+				arcHeight = math.clamp(tonumber(layer.arcHeight) or 2, -30, 30),
 			})
 		end
 
@@ -192,7 +188,8 @@ local function workerSpecToPack(data, promptText)
 		local secondary = colorFromHex(workerSkill.secondaryColor, elData.Accent)
 		local skillType = string.upper(tostring(workerSkill.effectType or "PROJECTILE"))
 		local recipe = {
-			element = resolvedEl,
+			element = data.element or resolvedEl,
+			category = tostring(data.category or "Original VFX"),
 			style = "Anime Stylized",
 			quality = qualityName,
 			skillType = skillType,
@@ -208,7 +205,8 @@ local function workerSpecToPack(data, promptText)
 			Type = skillType,
 			Damage = math.clamp(tonumber(workerSkill.damage) or 20, 1, 80),
 			Cooldown = math.clamp(tonumber(workerSkill.cooldown) or 5, 0.25, 120),
-			Element = resolvedEl,
+			Element = data.element or resolvedEl,
+			Category = tostring(data.category or "Original VFX"),
 			Style = "Anime Stylized",
 			Quality = qualityName,
 			Recipe = recipe,
@@ -222,16 +220,12 @@ local function workerSpecToPack(data, promptText)
 end
 
 local function callWorkerGenerate(player, payload)
-	local elementName = tostring(payload.element or "FIRE")
+	local elementName = tostring(payload.element or "AUTO")
 	local qualityName = tostring(payload.quality or "Ultra")
-	local promptText = tostring(payload.prompt or ""):sub(1, 1200)
+	local promptText = tostring(payload.prompt or ""):sub(1, 100)
 	if not workerBridge then
-		workerMode = "LOCAL"
-		return SkillGenerator.Generate(promptText, {
-			element = elementName,
-			quality = qualityName,
-			mode = payload.mode,
-		}), "LOCAL"
+		workerMode = "AI OFFLINE"
+		return nil, "AI OFFLINE"
 	end
 
 	local ok, result, source = pcall(function()
@@ -250,17 +244,13 @@ local function callWorkerGenerate(player, payload)
 				return converted, "CF LIVE"
 			end
 		elseif source == "local" then
-			workerMode = "LOCAL"
-			return result, "LOCAL"
+			workerMode = "AI OFFLINE"
+			return nil, "AI OFFLINE"
 		end
 	end
 
-	workerMode = "LOCAL"
-	return SkillGenerator.Generate(promptText, {
-		element = elementName,
-		quality = qualityName,
-		mode = payload.mode,
-	}), "LOCAL"
+	workerMode = "AI OFFLINE"
+	return nil, "AI OFFLINE"
 end
 
 local function getTemplate()
@@ -472,7 +462,7 @@ local function executeServerSkill(player, payload)
 	local recipe = nil
 	local cachedSkill = nil
 	local cachedPack = workerPacks[player.UserId]
-	if cachedPack and cachedPack.element == resolvedEl and type(payload.slot) == "string" then
+	if cachedPack and (cachedPack.element == resolvedEl or cachedPack.element == payload.element) and type(payload.slot) == "string" then
 		for _, candidate in ipairs(cachedPack.skills or {}) do
 			if candidate.Slot == payload.slot then
 				cachedSkill = candidate
