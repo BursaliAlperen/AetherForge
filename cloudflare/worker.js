@@ -53,7 +53,8 @@ export default {
   const styles=["Anime Sprite","Stylized Anime","Cel-Shaded","Painterly","Arcane","Dark Fantasy","Minimal"];
   const style=styles.includes(input.style)?input.style:"Anime Sprite";
   const quality=["Performance","High","Ultra","Cinematic"].includes(input.quality)?input.quality:"Ultra";
-  const textureModes=["Auto Best","Flame","Smoke","Beam","Impact","Aura","Slash","Rune","Flipbook"];\n  const textureMode=textureModes.includes(input.textureMode)?input.textureMode:"Auto Best";
+  const textureModes=["Auto Best","Flame","Smoke","Beam","Impact","Aura","Slash","Rune","Flipbook"];
+  const textureMode=textureModes.includes(input.textureMode)?input.textureMode:"Auto Best";
   const userPrompt=(mode==="improve"?"IMPROVE the current concept substantially. Add more unique layers, stronger visual hierarchy, varied timing and motion.\\n":"Create a new effect.\\n")+"Selected effect type: "+selectedType+"\\nVisual style: "+style+"\\nQuality target: "+quality+"\\nTexture selection: "+textureMode+" (Auto Best means rank all supplied candidate IDs by concept/style; a named category means prefer that category; never use random mismatched textures).\\nUser concept: "+prompt+"\\nReturn 5–8 high-quality distinct 2D ParticleEmitter layers. Respect style in shape language, color, motion and texture choices.";
   let result;
   try{
