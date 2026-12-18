@@ -187,7 +187,7 @@ function normalizeModel(raw, element, quality, prompt) {
     const name = usedNames.has(baseName.toLowerCase()) ? baseName + " " + slot : baseName;
     usedNames.add(name.toLowerCase());
     const layers = item.layers.map((layer,index)=>repairLayer(layer,element,quality,prompt,slot,index+1));
-    const signature = layers.map(l=>l.kind+":"+l.textureKey+":"+Math.round(l.emitCount/3)).join("|");
+    const signature = layers.map(l=>[l.kind,l.textureKey,Math.round(l.emitCount/3),Math.round(l.offsetX),Math.round(l.offsetY),Math.round(l.offsetZ),Math.round(l.rotation/30),Math.round(l.beamLength/5),Math.round(l.delay*10)].join(":")).join("|");
     if (normalized.some(s=>s.signature===signature)) throw new Error("AI returned duplicate VFX structures; retry for a distinct skill set");
     normalized.push({
       slot, name, signature,
