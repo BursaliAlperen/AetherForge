@@ -222,7 +222,9 @@ local function render(kind,spec)
      emitter.FlipbookBlendFrames=true
     end
    end
-   emitter.EmissionDirection=Enum.NormalId[layer.emissionDirection] or Enum.NormalId.Top
+   local directionName=tostring(layer.emissionDirection or "Top")
+    local directionOk,directionValue=pcall(function() return Enum.NormalId[directionName] end)
+    emitter.EmissionDirection=(directionOk and directionValue) or Enum.NormalId.Top
    emitter.Enabled=emitView
    emitter.Rate=emitView and math.clamp(tonumber(layer.rate) or 0,0,80) or 0
    emitter.Lifetime=NumberRange.new(math.max(.1,tonumber(layer.lifetimeMin) or .3),math.max(.1,tonumber(layer.lifetimeMax) or .8))
@@ -316,7 +318,9 @@ function Effect.Play(parent,origin,direction,config)
   emitter.Name=layer.name
   local texture=config.TextureId or layer.textureId
   if texture and texture~="" then emitter.Texture=texture end
-  emitter.EmissionDirection=Enum.NormalId[layer.direction] or Enum.NormalId.Top
+  local directionName=tostring(layer.direction or "Top")
+   local directionOk,directionValue=pcall(function() return Enum.NormalId[directionName] end)
+   emitter.EmissionDirection=(directionOk and directionValue) or Enum.NormalId.Top
   if layer.flipbookGrid and layer.flipbookGrid~="None" then
    local okGrid,grid=pcall(function() return Enum.ParticleFlipbookLayout[layer.flipbookGrid] end)
    if okGrid and grid then
