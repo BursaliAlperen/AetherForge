@@ -1,5 +1,5 @@
-// LEGACY / UNUSED: Wrangler now deploys src/index.ts. Kept only for rollback reference.
-// Active authenticated Magic Lab endpoint is cloudflare/src/index.ts.
+// Compatibility module: Wrangler deploys src/index.ts, which delegates existing /v1 routes here.
+// Keep the VFXJobs export and old /v1 endpoints intact for existing callers.
 // No Gemini key and no external model API key. Configure the Workers AI binding in Wrangler.
 const TYPES=["Beam","Crater","Fireball","Shockwave","Flame Rain","Aura","Slash","Explosion","Meteor","Magic Circle"];
 const TYPE_TERMS={
