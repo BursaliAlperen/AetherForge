@@ -298,6 +298,7 @@ function Bridge:Generate(player, payload)
         element = payload.element or "AUTO",
         quality = payload.quality,
         prompt = prompt,
+        provider = payload.provider == "DEEPSEEK" and "DEEPSEEK" or "AUTO",
     })
 
     local ok, response = requestWithTimeout(self.HttpService, {
@@ -338,7 +339,8 @@ function Bridge:Generate(player, payload)
     if not clean then
         return safeFallback(self, payload, validationError)
     end
-    return clean, "external"
+    local providerUsed = decoded.providerUsed == "deepseek" and "deepseek" or "cloudflare"
+    return clean, providerUsed
 end
 
 function Bridge:ForgetPlayer(player)
