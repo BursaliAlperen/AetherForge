@@ -8,9 +8,10 @@ local ViewportEmitter = viewportEmitterModule and require(viewportEmitterModule)
 local player = Players.LocalPlayer
 local bridge = ReplicatedStorage:WaitForChild("AetherForge", 30)
 if not bridge then warn("[AetherForge] Server bridge missing"); return end
-local generateAI = bridge:WaitForChild("GenerateVFX", 30)
+local startAI = bridge:WaitForChild("StartVFX", 30)
+local pollAI = bridge:WaitForChild("PollVFX", 30)
 local fetchManifest = bridge:WaitForChild("FetchManifest", 30)
-if not generateAI or not fetchManifest then warn("[AetherForge] Remotes missing"); return end
+if not startAI or not pollAI or not fetchManifest then warn("[AetherForge] Remotes missing"); return end
 
 local TYPES = {"Auto","Beam","Crater","Fireball","Shockwave","Flame Rain","Aura","Slash","Explosion","Meteor","Magic Circle"}
 local COLORS = {
@@ -383,7 +384,20 @@ local function runAI(mode)
  if mode=="improve" then query="Improve this effect while preserving its concept. Original prompt: "..text end
  status.Text=(selectedType=="Auto" and "AETHERFORGE AGENT • DETECTING EFFECT TYPE FROM PROMPT..." or "AETHERFORGE AGENT • BUILDING "..string.upper(selectedType).." LAYERS...")
  local options={style=selectedStyle,quality=selectedQuality,textureMode=textureMode,modelPreference=modelPreference,previousSpec=mode=="improve" and currentSpec or nil,conversation=conversationHistory}
- local ok,result=pcall(function() return generateAI:InvokeServer(query,selectedType,mode,options) end)
+ local ok,result=pcall(function()
+  local started=startAI:InvokeServer(query,selectedType,mode,options)
+  if type(started)~="table" or started.ok~=true or type(started.jobId)~="string" then return started or {ok=false,error="AI job could not start"} end
+  generatingDetail.Text="Job queued • waiting for the free Workers AI model..."
+  for attempt=1,75 do
+   task.wait(1)
+   local polled=pollAI:InvokeServer(started.jobId)
+   if type(polled)=="table" and polled.status=="complete" and type(polled.result)=="table" then return polled.result end
+   if type(polled)=="table" and polled.status=="error" then return {ok=false,error=polled.error or "AI job failed",detail=polled.detail} end
+   generatingDetail.Text="AETHERFORGE AGENT • generating layer plan • "..tostring(attempt).."s"
+   progressFill.Size=UDim2.new(math.min(.12+attempt/95,.92),0,1,0)
+  end
+  return {ok=false,error="AI job is still running after 75 seconds. Try again shortly."}
+ end)
  local spec=nil
  if ok and type(result)=="table" and result.ok==true and type(result.spec)=="table" then
   spec=result.spec; currentSpec=spec
