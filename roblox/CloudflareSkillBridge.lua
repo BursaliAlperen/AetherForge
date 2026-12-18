@@ -256,14 +256,14 @@ end
 
 function Bridge.new(config)
     assert(type(config) == "table", "Bridge.new requires a config table")
-    assert(type(config.Secret) == "string" and #config.Secret >= 24, "Set a strong Worker secret")
+    assert(config.SecretHeader ~= nil or (type(config.Secret) == "string" and #config.Secret >= 24), "Set a Worker SecretHeader from Roblox Secrets Store")
     assert(type(config.TextureLibrary) == "table", "Pass the existing TextureLibrary module")
     assert(type(config.TextureLibrary.Verified) == "table", "TextureLibrary.Verified must be a table")
 
     local self = setmetatable({}, Bridge)
     self.HttpService = config.HttpService or HttpService
     self.Endpoint = config.Endpoint or ENDPOINT
-    self.Secret = config.Secret
+    self.SecretHeader = config.SecretHeader or ("Bearer " .. config.Secret)
     self.TextureLibrary = config.TextureLibrary
     self.Fallback = config.Fallback
     self.Cooldown = config.Cooldown or PLAYER_COOLDOWN
@@ -307,7 +307,7 @@ function Bridge:Generate(player, payload)
         Method = "POST",
         Headers = {
             ["Content-Type"] = "application/json",
-            ["Authorization"] = "Bearer " .. self.Secret,
+            ["Authorization"] = self.SecretHeader,
         },
         Body = body,
     }, self.Timeout)
