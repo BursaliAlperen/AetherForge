@@ -1,5 +1,5 @@
 name = "aetherforge-ai"
-main = "src/index.ts"
+main = "src/index.js"
 compatibility_date = "2026-12-18"
 workers_dev = true
 
