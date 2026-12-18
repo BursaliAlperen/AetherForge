@@ -104,6 +104,7 @@ const userPrompt=(mode==="improve"?"IMPROVE the supplied existing specification.
   if(!result)return json({ok:false,error:"All configured free Workers AI models failed",detail:lastError,models:MODELS},502)
   let raw=result?.response||result?.result||result?.choices?.[0]?.message?.content||"";
   if(typeof raw!=="string")raw=JSON.stringify(raw);
+  if(!raw) return json({ok:false,error:"AI returned empty content",debug:JSON.stringify(result).slice(0,2500),model:usedModel},502);
   let spec;try{const clean=raw.replace(/^```(?:json)?/i,"").replace(/```$/,"").trim();spec=JSON.parse(clean)}catch{return json({ok:false,error:"AI returned invalid JSON",detail:raw.slice(0,500)},502)}
   const normalized=normalize(spec,selectedType,textureMode,prompt);
   if(normalized.layers.length<6)return json({ok:false,error:"AI returned fewer than six useful layers. Retry Generate or Improve."},502);
