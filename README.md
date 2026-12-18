@@ -13,7 +13,7 @@ AetherForge turns an ability concept into one copy-ready Luau ModuleScript for R
 - Damage, hit detection, range, and cooldown validation must be server-authoritative.
 
 ## Current prototype
-The browser prototype is in `web/` and uses the screenshot-inspired AQUIL / Homestead v1 interface. It creates one copy-ready ModuleScript with per-layer ParticleEmitter textures, configurable flipbook grids/FPS, and animated 3D Roblox geometry (pillars, rings, meteors, spears, nova cores and phoenix wings). The starter sprite/texture catalog is in `web/sprite-library.json`. It is **not yet connected to an AI model**.
+The browser prototype is in `web/` and uses the screenshot-inspired AQUIL / Homestead v1 interface. It creates one copy-ready ModuleScript with per-layer ParticleEmitter textures, configurable flipbook grids/FPS, and animated 3D Roblox geometry (pillars, rings, meteors, spears, nova cores and phoenix wings). The sprite / flipbook / decal texture catalog is in `web/sprite-library.json`; see `docs/SPRITE-FLIPBOOK-LIBRARY.md` for usage and verification notes. The generator also supports 1×–5× world-scale presets for larger VFX. It is **not yet connected to an AI model**.
 
 ## Roblox workflow
 1. Describe the ability in AetherForge.
