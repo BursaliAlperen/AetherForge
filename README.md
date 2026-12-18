@@ -1,43 +1,36 @@
 # AetherForge
 
-AetherForge is a Roblox in-experience anime VFX generator prototype. Its target workflow is prompt → structured VFX design → Roblox-native 3D geometry + 2D particle/flipbook layers → one copy-ready Luau ModuleScript.
+AetherForge is a Roblox in-experience **2D ParticleEmitter / flipbook VFX generator**. Its workflow is prompt → Cloudflare Workers AI design → 5–8 distinct 2D sprite-emitter layers → isolated preview → one complete copy-ready Luau ModuleScript.
 
-## Product rules
-- The primary product is a Roblox Experience, not just a browser website.
-- One generated skill/effect package = one copy-ready ModuleScript.
-- No RBXM/RBXMXL downloads, model imports, texture downloads, or separate asset packages as generated output.
-- Prefer Roblox-native effects. Never invent Roblox asset IDs.
-- Temporary preview effects must clean themselves up.
-- Damage, hit detection, range, and cooldown validation must be server-authoritative.
-- GitHub delivers data/configuration only; never execute arbitrary downloaded Luau.
+## Non-negotiable visual rules
+- Visible VFX are 2D ParticleEmitter sprites / flipbook textures only.
+- No visible 3D meshes, spheres, rocks, rings, Parts, Trails, or Beam instances.
+- The only Part used by the generated module is an invisible, non-colliding ParticleEmitter anchor.
+- Every effect should use distinct layers with different lifetime, speed, spread, size/transparency curves, rotation and emission timing.
+- Output is one self-contained ModuleScript. No RBXM downloads or separate asset packages.
 
-## Roblox Studio integration
-The current Roblox prototype uses exactly two bootstrap scripts:
-1. `roblox/AetherForgeGitHub.server.lua` → `ServerScriptService`
-2. `roblox/AetherForgeGitHub.client.lua` → `StarterPlayer/StarterPlayerScripts`
+## AI backend — no Gemini key
+The deployed Cloudflare Worker is `https://aetherforge-ai.oraa.workers.dev`. It uses the Cloudflare Workers AI binding (`env.AI`) with `@cf/meta/llama-3.1-8b-instruct`; no Gemini key or third-party provider key is required. Cloudflare's current free allocation is 10,000 Neurons/day; usage beyond the free allocation requires a paid plan. See [Cloudflare Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/).
 
-Enable **Allow HTTP Requests** in Experience Settings > Security. The server fetches and validates the data-only manifest; the client builds the in-experience generator UI and local preview.
+The Worker returns a constrained particle specification, never executable code. The Roblox server validates the response and the client builds a trusted ModuleScript template from it.
 
-Current preview structures are intentionally distinct:
-- **Beam:** Attachment-based Roblox Beam.
-- **Crater:** raised rock rim and expanding ground ring.
-- **Fireball:** moving 3D projectile with Trail and ember burst.
-- **Shockwave:** expanding cylinder rings.
-- **Flame Rain:** falling meteor projectiles.
-- **Aura:** expanding core and ground ring.
+## Roblox scripts
+1. `roblox/AetherForgeGitHub.server.lua` → ServerScriptService
+2. `roblox/AetherForgeGitHub.client.lua` → StarterPlayer > StarterPlayerScripts
 
-See [Roblox Studio integration guide](docs/ROBLOX-STUDIO-INTEGRATION.md).\n\n## Gemini AI gateway\n\nA Cloudflare Worker in `cloudflare/worker.js` calls Google's Gemini `generateContent` API and returns a constrained JSON VFX design specification. The Gemini key stays in a Cloudflare secret. The Roblox server calls the Worker through a RemoteFunction; the client never sees the key. Deployment and configuration steps are in the integration guide. The gateway is committed but not deployed/configured yet.
+Enable **Allow HTTP Requests** in Experience Settings > Security.
 
-## Honest implementation status
-- Roblox generator UI and local structure previews: prototype implemented in the StarterPlayer LocalScript.
-- GitHub manifest bridge: implemented; data only, 60-second server cache.
-- Google Gemini integration: Worker gateway and Roblox server/client request path are committed. It becomes live after deploying the Worker and adding the two required secrets/config values; it is not yet deployed or credentialed.
-- Roblox texture catalog: manifest categories exist, but there are currently **zero verified asset entries**. The 1,000+ count is a target, not a completed library.
-- Final single-ModuleScript generation/export: not implemented in the Roblox UI yet.
-- Roblox Studio runtime validation: not yet performed; test in a separate experience and inspect Output.
+## Current effect families
+Beam-style sprite stream, dust/crater burst, fireball sprite projectile, radial shockwave sprites, flame rain streaks, aura sprite field, slash, explosion, meteor and magic circle. They are visual presets built from 2D particles, not 3D geometry.
 
-## Browser prototype
-The `web/` folder remains an experimental browser prototype. It is not the primary product and does not imply that Homestead AI is connected.
+## UI
+White/light workspace by default, dark theme toggle, AI chat/history, Generate, Improve, zoom controls, Emit View toggle and a ModuleScript source panel.
 
-## Security
-Standard Roblox experiences should not fetch arbitrary Luau source from GitHub and execute it. Keep trusted runtime code inside the experience; use GitHub for versioned data/configuration. Keep provider credentials on a trusted backend, never in Roblox client scripts.
+## Honest status
+- Cloudflare Worker deployed with Workers AI binding.
+- Roblox server/client code committed and copied into the current Rustudio project.
+- A Rustudio Play launch attempt timed out; a fresh runtime validation is still required.
+- AI generation has not yet been verified end-to-end against a live inference request.
+- Texture IDs in the manifest remain unverified; the model is instructed not to invent asset IDs.
+- Generated ModuleScript source is a 2D ParticleEmitter implementation. Validate in Roblox Studio before production.
+
