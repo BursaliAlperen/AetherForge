@@ -79,7 +79,7 @@ local function checkWorkerHealth()
 	if ok and response and response.Success then
 		local decodedOk, health = pcall(function() return HttpService:JSONDecode(response.Body) end)
 		if decodedOk and type(health) == "table" and health.cloudflareReady == true then
-			workerMode = "CF READY"
+			workerMode = "CF LINKED"
 		elseif decodedOk and type(health) == "table" and health.deepseekReady == true then
 			workerMode = "DEEPSEEK READY"
 		else
@@ -91,7 +91,7 @@ local function checkWorkerHealth()
 	for _, player in ipairs(Players:GetPlayers()) do
 		evWorkerStatus:FireClient(player, { kind = "worker", mode = workerMode })
 	end
-	return workerMode == "CF READY" or workerMode == "DEEPSEEK READY"
+	return workerMode == "CF LINKED" or workerMode == "DEEPSEEK READY"
 end
 
 local function colorFromHex(value, fallback)
