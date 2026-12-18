@@ -28,6 +28,15 @@ Use that exact value in the server-only Roblox configuration below. Never commit
 
 This project uses the Cloudflare Workers AI binding (env.AI), so it does not need a separate model API key. The optional AI_API_KEY environment secret is reserved for a future bring-your-own-provider adapter and is not read by this Workers AI implementation. Do not set it unless an external provider adapter is deliberately added. Cloudflare's own Workers AI binding is authenticated by the Worker runtime.
 
+## Model and JSON contract
+
+The Worker uses Workers AI JSON Schema mode rather than relying on a prompt-only JSON instruction. It selects models that Cloudflare lists as supporting JSON mode:
+- High: @cf/meta/llama-3.1-8b-instruct
+- Ultra: @cf/meta/llama-3.3-70b-instruct-fp8-fast
+- Extreme: @cf/meta/llama-3.3-70b-instruct-fp8-fast, with a larger generation budget
+
+The schema requires six unique skill slots and exactly ten layers per skill. The Worker still validates and repairs the result after inference because schema-constrained generation is not a substitute for server-side validation. See the [Cloudflare Workers AI JSON Mode documentation](https://developers.cloudflare.com/workers-ai/features/json-mode/) for supported models and schema behavior.
+
 ## 2. Verify the Worker
 
 Health check (no token required):
