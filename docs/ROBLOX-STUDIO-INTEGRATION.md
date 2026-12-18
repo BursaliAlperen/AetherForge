@@ -11,11 +11,13 @@ Then open **File > Experience Settings > Security** and enable **Allow HTTP Requ
 
 - Prompt box for describing the desired VFX.
 - Structure selector: Beam, Crater, Fireball, Shockwave, Flame Rain, Aura.
-- Generate button creates a local preview in front of the player's character.
+- Generate button creates a local preview in front of the player's character and opens a generated ModuleScript source panel.
+- The source panel produces one self-contained visual-effect ModuleScript for the selected structure. Select the TextBox contents and copy them into a new ModuleScript in Studio.
+- The exported module exposes `Play(parent, origin, direction, config)` with `Color`, `Scale`, `Lifetime`, and optional `TextureId` settings.
 - Prompt keywords can override the selected structure (for example, "make a crater" selects Crater).
 - Each preview has different geometry: an Attachment-based Beam, raised rock crater rim, moving fireball with Trail, expanding cylinder shockwave rings, falling flame meteors, or expanding aura.
 
-The preview is local to the player and temporary. It is a visual prototype, not yet the final AI-generated effect or a combat skill system.
+The preview is local to the player and temporary. It is a deterministic template generator, not AI inference. Exported templates are visual-only and do not implement damage, hit detection, cooldowns, or server-authoritative combat.
 
 ## What is fetched
 
@@ -28,6 +30,6 @@ This integration fetches JSON data, not executable Luau. Keep trusted runtime co
 ## Not yet connected
 
 - Homestead generation: not active. The manifest marks it unconfigured because a verified API endpoint and backend credentials are not available.
-- Texture catalog: zero verified asset entries. The category targets are goals, not a populated 1,000+ asset library.
-- Generated output: the current preview is not yet exporting the final single ModuleScript.
-- No Roblox Studio runtime test has been performed from this repository update; test in a published test experience and inspect Output before using in a live game.
+- Texture catalog: 12 owner-supplied IDs are in the manifest and are used for ParticleEmitter preview layers. Their availability, permissions, and flipbook layouts are not independently verified; verifiedCount remains 0. The 1,000+ catalog target is not complete.
+- Homestead AI: not connected. The prompt router is deterministic keyword matching; a verified API and trusted backend are still needed for model-generated results.
+- No Roblox Studio runtime test has been performed from this repository update. Test in a published test experience, verify every supplied texture renders, copy the generated source into a ModuleScript, and inspect Output before using in a live game.
