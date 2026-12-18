@@ -35,7 +35,7 @@ function normalize(s,selectedType,textureMode,prompt){
   const supplied=String(l.textureId||"");
   const valid=TEXTURES.includes(supplied);
   const textureId=valid?supplied:autoTexture;
-  return ({
+  return {
   name:String(l.name||("Layer "+(i+1))).slice(0,40),role:String(l.role||"sprite layer").slice(0,80),emissionDirection:["Top","Bottom","Left","Right","Front","Back"].includes(l.emissionDirection)?l.emissionDirection:"Top",
   textureId,rate:clamp(l.rate,0,80,0),emitCount:clamp(l.emitCount,0,160,30),
   lifetimeMin:clamp(l.lifetimeMin,.1,5,.35),lifetimeMax:clamp(l.lifetimeMax,.1,6,.9),
@@ -48,7 +48,8 @@ function normalize(s,selectedType,textureMode,prompt){
   transparencyStart:clamp(l.transparencyStart,0,1,0),transparencyMid:clamp(l.transparencyMid,0,1,.2),transparencyEnd:clamp(l.transparencyEnd,0,1,1),
   offsetX:clamp(l.offsetX,-20,20,0),offsetY:clamp(l.offsetY,-20,20,0),offsetZ:clamp(l.offsetZ,-20,20,0),
   enabled:l.enabled!==false
- }));
+  };
+ });
  return {
   effectType:TYPES.includes(s.effectType)?s.effectType:selectedType,
   colorRGB:Array.isArray(s.colorRGB)&&s.colorRGB.length===3?s.colorRGB.map(v=>clamp(v,0,255,255)):[255,100,35],
