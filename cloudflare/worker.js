@@ -42,7 +42,18 @@ function normalize(s,selectedType,textureMode,prompt){
   }
   const matches=SAFE_TEXTURE_OPTIONS.filter(t=>t.category===category);
   const hash=role.split("").reduce((a,ch)=>a+ch.charCodeAt(0),i*17);
-  const autoTexture=matches.length>0?matches[hash%matches.length].id:"";
+  const safeFallback={
+ flame:"rbxasset://textures/particles/fire_main.dds",
+ smoke:"rbxasset://textures/particles/smoke_main.dds",
+ impact:"rbxasset://textures/particles/sparkles_main.dds",
+ aura:"rbxasset://textures/particles/flare_main.dds",
+ beam:"rbxasset://textures/particles/flare_main.dds",
+ slash:"rbxasset://textures/particles/fire_sparks_main.dds",
+ rune:"rbxasset://textures/particles/forcefield_vortex_main.dds",
+ shape:"rbxasset://textures/particles/SquareParticle.png",
+ noise:"rbxasset://textures/particles/smoke_main.dds"
+ };
+  const autoTexture=matches.length>0?matches[hash%matches.length].id:(safeFallback[category]||safeFallback.impact);
   const supplied=String(l.textureId||"");
   const valid=SAFE_TEXTURE_OPTIONS.some(t=>t.id===supplied);
   const textureId=valid?supplied:autoTexture;
