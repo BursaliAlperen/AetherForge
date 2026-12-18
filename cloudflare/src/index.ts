@@ -1,4 +1,4 @@
-import legacyWorker, { VFXJobs } from "../worker.js";
+import { VFXJobs } from "../worker.js";
 export { VFXJobs };
 
 export interface Env {
@@ -244,7 +244,6 @@ async function rateAllowed(env: Env, ip: string): Promise<boolean> {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
-    if (url.pathname.startsWith("/v1/")) return legacyWorker.fetch(request,env);
     if (request.method==="GET" && url.pathname==="/health") {
       return json({status:"ok",service:"AetherForge Magic Lab",provider:"Cloudflare Workers AI",configured:Boolean(env.AI),models:{
         High:env.AI_MODEL_HIGH||MODEL_HIGH,Ultra:env.AI_MODEL_ULTRA||MODEL_ULTRA,Extreme:env.AI_MODEL_EXTREME||MODEL_EXTREME
