@@ -204,6 +204,16 @@ local function render(kind,spec)
    local emitter=Instance.new("ParticleEmitter")
    emitter.Name=tostring(layer.name or ("ParticleLayer"..index))
    if type(layer.textureId)=="string" and layer.textureId~="" then emitter.Texture=layer.textureId end
+   if layer.flipbookGrid and layer.flipbookGrid~="None" then
+    local okGrid,grid=pcall(function() return Enum.ParticleFlipbookLayout[layer.flipbookGrid] end)
+    if okGrid and grid then
+     emitter.FlipbookLayout=grid
+     emitter.FlipbookMode=Enum.ParticleFlipbookMode.OneShot
+     emitter.FlipbookFramerate=NumberRange.new(16,24)
+     emitter.FlipbookBlendFrames=true
+    end
+   end
+   emitter.EmissionDirection=Enum.NormalId[layer.emissionDirection] or Enum.NormalId.Top
    emitter.Enabled=emitView
    emitter.Rate=emitView and math.clamp(tonumber(layer.rate) or 0,0,80) or 0
    emitter.Lifetime=NumberRange.new(math.max(.1,tonumber(layer.lifetimeMin) or .3),math.max(.1,tonumber(layer.lifetimeMax) or .8))
@@ -251,7 +261,7 @@ local function moduleSource(kind,spec,promptText)
  for _,l in ipairs(layers) do
   if l.enabled~=false then
    local function n(k,d) return tostring(tonumber(l[k]) or d) end
-   rows[#rows+1]="{name="..string.format("%q",tostring(l.name or "ParticleLayer"))..",textureId="..string.format("%q",tostring(l.textureId or ""))..",rate="..n("rate",0)..",emitCount="..n("emitCount",30)..",lifeMin="..n("lifetimeMin",.3)..",lifeMax="..n("lifetimeMax",.8)..",speedMin="..n("speedMin",1)..",speedMax="..n("speedMax",7)..",spreadX="..n("spreadX",45)..",spreadY="..n("spreadY",45)..",drag="..n("drag",1)..",light="..n("lightEmission",1)..",rotMin="..n("rotationMin",-180)..",rotMax="..n("rotationMax",180)..",rotSpeedMin="..n("rotSpeedMin",-90)..",rotSpeedMax="..n("rotSpeedMax",90)..",sizeStart="..n("sizeStart",.2)..",sizeMid="..n("sizeMid",1)..",sizeEnd="..n("sizeEnd",0)..",transStart="..n("transparencyStart",0)..",transMid="..n("transparencyMid",.2)..",transEnd="..n("transparencyEnd",1)..",direction="..string.format("%q",tostring(l.emissionDirection or "Top"))..",offset=Vector3.new("..n("offsetX",0)..","..n("offsetY",0)..","..n("offsetZ",0)..")}"
+   rows[#rows+1]="{name="..string.format("%q",tostring(l.name or "ParticleLayer"))..",textureId="..string.format("%q",tostring(l.textureId or ""))..",rate="..n("rate",0)..",emitCount="..n("emitCount",30)..",lifeMin="..n("lifetimeMin",.3)..",lifeMax="..n("lifetimeMax",.8)..",speedMin="..n("speedMin",1)..",speedMax="..n("speedMax",7)..",spreadX="..n("spreadX",45)..",spreadY="..n("spreadY",45)..",drag="..n("drag",1)..",light="..n("lightEmission",1)..",rotMin="..n("rotationMin",-180)..",rotMax="..n("rotationMax",180)..",rotSpeedMin="..n("rotSpeedMin",-90)..",rotSpeedMax="..n("rotSpeedMax",90)..",sizeStart="..n("sizeStart",.2)..",sizeMid="..n("sizeMid",1)..",sizeEnd="..n("sizeEnd",0)..",transStart="..n("transparencyStart",0)..",transMid="..n("transparencyMid",.2)..",transEnd="..n("transparencyEnd",1)..",direction="..string.format("%q",tostring(l.emissionDirection or "Top"))..",flipbookGrid="..string.format("%q",tostring(l.flipbookGrid or "None"))..",offset=Vector3.new("..n("offsetX",0)..","..n("offsetY",0)..","..n("offsetZ",0)..")}"
   end
  end
  local rgb=spec and spec.colorRGB or {255,105,35}
@@ -283,6 +293,15 @@ function Effect.Play(parent,origin,direction,config)
   local texture=config.TextureId or layer.textureId
   if texture and texture~="" then emitter.Texture=texture end
   emitter.EmissionDirection=Enum.NormalId[layer.direction] or Enum.NormalId.Top
+  if layer.flipbookGrid and layer.flipbookGrid~="None" then
+   local okGrid,grid=pcall(function() return Enum.ParticleFlipbookLayout[layer.flipbookGrid] end)
+   if okGrid and grid then
+    emitter.FlipbookLayout=grid
+    emitter.FlipbookMode=Enum.ParticleFlipbookMode.OneShot
+    emitter.FlipbookFramerate=NumberRange.new(16,24)
+    emitter.FlipbookBlendFrames=true
+   end
+  end
   local loopRate=math.max(layer.rate,layer.emitCount/math.max(1,tonumber(config.Duration) or 5))
   emitter.Rate=(config.Loop==false) and 0 or loopRate
   emitter.Enabled=config.Loop~=false
