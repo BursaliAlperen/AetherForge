@@ -17,7 +17,7 @@ local ELEMENTS = {
     SOLAR = true, LUNAR = true, PLASMA = true, SHADOW = true, LIGHT = true, CRYSTAL = true, MAGMA = true,
     NATURE = true, BLOOD = true, GRAVITY = true, TIME = true, SPACE = true, SOUND = true, POISON = true,
     METAL = true, SAND = true, STORM = true, SPIRIT = true, ARCANE = true, ASTRAL = true, DRAGON = true,
-    PHOENIX = true, FROST = true, CURSE = true, COSMIC = true,
+    PHOENIX = true, FROST = true, CURSE = true, COSMIC = true, AUTO = true,
 }
 
 local QUALITIES = {
@@ -247,6 +247,7 @@ local function validateResponse(data, requestedElement, requestedQuality, textur
 
     return {
         element = requestedElement,
+        category = type(data.category) == "string" and string.sub(data.category, 1, 48) or "Original VFX",
         style = "Anime Stylized",
         quality = requestedQuality,
         skills = cleanSkills,
@@ -328,7 +329,7 @@ function Bridge:Generate(player, payload)
         return safeFallback(self, payload, "Worker returned invalid JSON")
     end
 
-    local clean, validationError = validateResponse(decoded, payload.element, payload.quality, self.TextureLibrary)
+    local clean, validationError = validateResponse(decoded, payload.element or "AUTO", payload.quality, self.TextureLibrary)
     if not clean then
         return safeFallback(self, payload, validationError)
     end
