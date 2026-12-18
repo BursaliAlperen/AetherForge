@@ -79,6 +79,16 @@ const OUTPUT_SCHEMA = {
   additionalProperties: false,
 };
 const RESPONSE_FORMAT = { type: "json_schema", schema: OUTPUT_SCHEMA };
+const SINGLE_SKILL_SCHEMA = {
+  type: "object",
+  properties: {
+    category: { type: "string", minLength: 2, maxLength: 48 },
+    skill: OUTPUT_SCHEMA.properties.skills.items,
+  },
+  required: ["category","skill"],
+  additionalProperties: false,
+};
+
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -202,14 +212,14 @@ function normalizeModel(raw, element, quality, prompt) {
   const category = cleanText(root.category, "Original VFX", 48);
   return {element,category,style:"Anime Stylized",quality,skills:normalized.map(({signature,...skill})=>skill)};
 }
-function systemPrompt(body) {
+function systemPrompt(body, singleSlot) {
   return [
     "You are the principal VFX technical artist and procedural spell designer for AetherForge Magic Lab.",
     "Design any kind of original Roblox VFX from the user's brief. Do not restrict output to elemental magic, fire, or a fixed list of VFX categories. This is not a library lookup and not a template recolor task.",
     "Automatically classify the brief into a concise category such as black hole, meteor rain, portal, slash, beam, aura, explosion, shield, summon, water creature, time distortion, or another category that best fits. Return that category in the category field.",
     "The prompt is limited to 100 characters. Interpret the exact visual request; do not force an elemental theme if the prompt does not ask for one. If element is AUTO, infer visual material, motion, palette, and shapes from the category and prompt. Element is only a palette/physics hint, never a category restriction.",
     "Return one JSON object only, matching the supplied JSON Schema. No markdown.",
-    "Generate exactly six independently designed skills in slot order Z, X, C, V, B, M2. Each must have exactly ten original visual layers.",
+    singleSlot ? ("Generate exactly ONE skill for slot " + singleSlot + " with exactly ten original visual layers. This is one member of a six-skill set; invent a distinct silhouette and motion language.") : "Generate exactly six independently designed skills in slot order Z, X, C, V, B, M2. Each must have exactly ten original visual layers.",
     "Every skill must have a different silhouette, motion language, spatial layout, timing rhythm, and layer composition. Do not reuse the same layer sequence, counts, or effectType. Do not merely recolor another skill.",
     "Think through each skill as a designed visual event: anticipation, main shape, directional motion, secondary motion, energy contour, fragments, atmosphere, impact, residual particles, final accent. Choose and arrange those roles differently per skill; these are design considerations, not fixed layer presets.",
     "VFX ONLY. No sounds, animations, UI, combat code, damage scripts, or mesh models. Use only ParticleEmitter, Beam, Trail, NeonRing, CoreFlash.",
@@ -226,18 +236,34 @@ function systemPrompt(body) {
 }
 async function generate(env, body) {
   if (!env.AI) throw new Error("Workers AI binding is not configured");
-  const model = body.quality==="High" ? (env.AI_MODEL_HIGH||MODEL_HIGH) :
-    body.quality==="Extreme" ? (env.AI_MODEL_EXTREME||MODEL_EXTREME) : (env.AI_MODEL_ULTRA||MODEL_ULTRA);
-  const result = await env.AI.run(model,{
-    messages:[
-      {role:"system",content:systemPrompt(body)},
-      {role:"user",content:"Create the six original VFX skills now. Make every skill structurally unique. Return only schema-valid JSON."}
-    ],
-    response_format: RESPONSE_FORMAT,
-    max_tokens: body.quality==="Extreme" ? 12288 : body.quality==="Ultra" ? 10000 : 7600,
-    temperature: 0.92,
+  // Generate six skills concurrently as six independent model calls. This keeps
+  // each structured response small enough for Roblox HttpService time limits.
+  // All quality levels use the supported fast JSON-capable 8B model; quality
+  // changes the design brief and detail budget, not the API contract.
+  const model = env.AI_MODEL_HIGH || MODEL_HIGH;
+  const perSkillTokens = body.quality === "Extreme" ? 3000 : body.quality === "Ultra" ? 2600 : 2200;
+  const generated = await Promise.all(SLOTS.map(async (slot) => {
+    const result = await env.AI.run(model, {
+      messages: [
+        { role: "system", content: systemPrompt(body, slot) },
+        { role: "user", content: "Create only slot " + slot + " now. Return {category, skill} matching the schema. Every layer must have unique geometry and timing authored for this exact visual idea." }
+      ],
+      response_format: { type: "json_schema", schema: SINGLE_SKILL_SCHEMA },
+      max_tokens: perSkillTokens,
+      temperature: 0.94,
+    });
+    const parsed = extractObject(result);
+    if (!parsed || typeof parsed !== "object" || !parsed.skill) throw new Error("AI omitted skill " + slot);
+    return parsed;
+  }));
+  const category = cleanText(generated[0].category, "Original VFX", 48);
+  const skills = generated.map((entry, index) => {
+    if (!entry.skill || entry.skill.slot !== SLOTS[index]) {
+      throw new Error("AI returned an invalid slot for " + SLOTS[index]);
+    }
+    return entry.skill;
   });
-  return normalizeModel(extractObject(result),body.element,body.quality,body.prompt||"");
+  return normalizeModel({ category, skills }, body.element, body.quality, body.prompt || "");
 }
 async function rateAllowed(env, ip) {
   if (!env.JOBS) return false;
