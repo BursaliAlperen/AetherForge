@@ -22,7 +22,7 @@ const DATA={
  Shadow:{names:["Umbral Rain","Abyss Pillar","Night Fang","Eclipse Nova","Void Break"],a:[105,65,170],b:[210,100,240],dark:[22,10,45]},
  Light:{names:["Radiant Rain","Halo Pillar","Dawn Spear","Heaven Nova","Divine Break"],a:[255,225,125],b:[255,255,235],dark:[115,75,20]}
 };
-let selectedTexture=TEXTURES[2].id,output="",zoom=1,emitEnabled=false;
+let selectedTexture=TEXTURES[0].id,output="",zoom=1,emitEnabled=false;
 function notify(msg){const s=$("status");s.textContent="● "+msg;s.classList.add("show");clearTimeout(notify.timer);notify.timer=setTimeout(()=>s.classList.remove("show"),2300);}
 function renderLibrary(){
  $("libraryItems").innerHTML=TEXTURES.map(t=>'<button class="library-item '+(selectedTexture===t.id?"selected":"")+'" data-texture="'+t.id+'"><b>'+t.name+'</b><small>rbxassetid://'+t.id+' · '+t.role+'</small></button>').join("");
@@ -65,7 +65,7 @@ skills,
 ' local t=TweenService:Create(obj,TweenInfo.new(duration,style or Enum.EasingStyle.Quad,Enum.EasingDirection.Out),props);t:Play();return t',
 'end',
 'local function particle(parent,name,texture,size,life,speed,spread)',
-' local e=Instance.new("ParticleEmitter");e.Name=name;e.Texture=CONFIG.TextureOverride~="" and CONFIG.TextureOverride or texture',
+' local e=Instance.new("ParticleEmitter");e.Name=name;e.Texture=(name=="AnimeFlameWisps" and CONFIG.TextureOverride~="" and CONFIG.TextureOverride or texture)',
 ' e.Color=ColorSequence.new(CONFIG.Primary,CONFIG.Secondary);e.LightEmission=1;e.LightInfluence=0',
 ' e.Size=size;e.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0.03),NumberSequenceKeypoint.new(0.65,0.25),NumberSequenceKeypoint.new(1,1)})',
 ' e.Lifetime=life;e.Speed=speed;e.Rate=0;e.Rotation=NumberRange.new(-180,180);e.RotSpeed=NumberRange.new(-160,160)',
