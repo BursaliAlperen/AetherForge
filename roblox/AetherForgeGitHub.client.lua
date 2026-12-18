@@ -371,17 +371,18 @@ local function runAI(mode)
  if ok and type(result)=="table" and result.ok==true and type(result.spec)=="table" then
   spec=result.spec; currentSpec=spec
   status.Text="AETHERFORGE AGENT • "..selectedStyle.." • "..selectedQuality.." • "..tostring(#(spec.layers or {})).." LAYERS"
-  message("Prompt analysis selected: "..selectedType..". Created "..selectedType.." • "..selectedStyle.." • "..selectedQuality..". Layers: "..table.concat(spec.visualLayers or {},", ")..". "..tostring(spec.designNotes or ""),true)
+  message("Prompt analysis selected: "..tostring(spec.effectType or "Unknown")..". Created "..tostring(spec.effectType or "VFX").." • "..selectedStyle.." • "..selectedQuality..". Layers: "..table.concat(spec.visualLayers or {},", ")..". "..tostring(spec.designNotes or ""),true)
  else
   local reason=type(result)=="table" and result.error or tostring(result)
   status.Text="WORKERS AI ERROR: "..tostring(reason).." • LOCAL PREVIEW"
-  spec={effectType=selectedType,colorRGB={255,105,35},scale=1,particleCount=32,visualLayers={"Core","Glow","Embers"},designNotes="Local fallback; AI not connected",layers={{name="Core Glow",emitCount=60,rate=0,lifetimeMin=.3,lifetimeMax=.7,speedMin=1,speedMax=4,spreadX=45,spreadY=45,lightEmission=1,sizeStart=.2,sizeMid=2,sizeEnd=0,transparencyStart=0,transparencyMid=.2,transparencyEnd=1},{name="Spark Streaks",emitCount=45,rate=0,lifetimeMin=.2,lifetimeMax=.5,speedMin=8,speedMax=18,spreadX=80,spreadY=80,lightEmission=1,sizeStart=.12,sizeMid=.3,sizeEnd=0,transparencyStart=0,transparencyMid=.2,transparencyEnd=1},{name="Soft Smoke",emitCount=30,rate=0,lifetimeMin=.5,lifetimeMax=1.2,speedMin=1,speedMax=3,spreadX=100,spreadY=100,lightEmission=.2,sizeStart=.4,sizeMid=1.8,sizeEnd=2.5,transparencyStart=.4,transparencyMid=.6,transparencyEnd=1}}}
+  spec={effectType=selectedType=="Auto" and "Fireball" or selectedType,colorRGB={255,105,35},scale=1,particleCount=32,visualLayers={"Core","Glow","Embers"},designNotes="Local fallback; AI not connected",layers={{name="Core Glow",emitCount=60,rate=0,lifetimeMin=.3,lifetimeMax=.7,speedMin=1,speedMax=4,spreadX=45,spreadY=45,lightEmission=1,sizeStart=.2,sizeMid=2,sizeEnd=0,transparencyStart=0,transparencyMid=.2,transparencyEnd=1},{name="Spark Streaks",emitCount=45,rate=0,lifetimeMin=.2,lifetimeMax=.5,speedMin=8,speedMax=18,spreadX=80,spreadY=80,lightEmission=1,sizeStart=.12,sizeMid=.3,sizeEnd=0,transparencyStart=0,transparencyMid=.2,transparencyEnd=1},{name="Soft Smoke",emitCount=30,rate=0,lifetimeMin=.5,lifetimeMax=1.2,speedMin=1,speedMax=3,spreadX=100,spreadY=100,lightEmission=.2,sizeStart=.4,sizeMid=1.8,sizeEnd=2.5,transparencyStart=.4,transparencyMid=.6,transparencyEnd=1}}}
   currentSpec=spec; message("Cloudflare Workers AI did not return a valid effect. Local preview is shown. Details: "..tostring(reason),true)
  end
  currentPrompt=text
- render(selectedType,spec)
- code.Text=moduleSource(selectedType,spec,text)
- moduleLabel.Text="GENERATED MODULESCRIPT  •  "..selectedType
+ local renderType=spec.effectType or (selectedType=="Auto" and "Fireball" or selectedType)
+ render(renderType,spec)
+ code.Text=moduleSource(renderType,spec,text)
+ moduleLabel.Text="GENERATED MODULESCRIPT  •  "..renderType
  generate.Text="GENERATE"; busy=false; generatingOverlay.Visible=false
 end
 generate.Activated:Connect(function() runAI("generate") end)
