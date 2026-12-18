@@ -13,7 +13,7 @@ AetherForge turns an ability concept into one copy-ready Luau ModuleScript for R
 - Damage, hit detection, range, and cooldown validation must be server-authoritative.
 
 ## Current prototype
-The mobile-friendly browser prototype is in `web/`. It creates a deterministic starter ModuleScript from the selected element and concept. It is **not yet connected to an AI model**.
+The mobile-friendly browser prototype is in `web/`. It creates one copy-ready ModuleScript with layered ParticleEmitters and real animated 3D Roblox geometry (pillars, rings, meteors, spears, nova cores and phoenix wings). It is **not yet connected to an AI model**.
 
 ## Roblox workflow
 1. Describe the ability in AetherForge.
