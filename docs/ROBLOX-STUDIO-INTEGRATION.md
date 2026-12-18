@@ -10,7 +10,7 @@ Active files:
 - Verified textures: ../roblox/TextureLibrary.lua
 - Standalone module exporter: ../roblox/SkillGenerator.lua
 
-The old cloudflare/worker.js and AetherForgeGitHub*.lua files are legacy examples and are not the active Wrangler entrypoint. Deploys use cloudflare/wrangler.toml, whose main entry is src/index.ts.
+cloudflare/worker.js is imported as a compatibility module by src/index.ts to keep existing /v1 routes and the deployed VFXJobs Durable Object class available. AetherForgeGitHub*.lua files are legacy examples. Deploys use cloudflare/wrangler.toml, whose main entry is src/index.ts.
 
 The current endpoint requires Authorization: Bearer AETHERFORGE_SECRET. The Roblox server reads the credential from Roblox Secrets Store and never forwards it to clients. Workers AI uses the AI binding and strict JSON schema output; no Gemini or external AI API key is required.
 
