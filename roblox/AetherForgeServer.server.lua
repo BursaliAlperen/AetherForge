@@ -78,12 +78,12 @@ local function checkWorkerHealth()
 	end)
 	if ok and response and response.Success then
 		local decodedOk, health = pcall(function() return HttpService:JSONDecode(response.Body) end)
-		if decodedOk and type(health) == "table" and health.configured == true then
-			workerMode = "API READY"
-		elseif decodedOk and type(health) == "table" and health.configured == false then
-			workerMode = "API KEY NEEDED"
+		if decodedOk and type(health) == "table" and health.cloudflareReady == true then
+			workerMode = "CF READY"
+		elseif decodedOk and type(health) == "table" and health.deepseekReady == true then
+			workerMode = "DEEPSEEK READY"
 		else
-			workerMode = "AI OFFLINE"
+			workerMode = "API KEY NEEDED"
 		end
 	else
 		workerMode = "AI OFFLINE"
@@ -91,7 +91,7 @@ local function checkWorkerHealth()
 	for _, player in ipairs(Players:GetPlayers()) do
 		evWorkerStatus:FireClient(player, { kind = "worker", mode = workerMode })
 	end
-	return workerMode == "API READY"
+	return workerMode == "CF READY" or workerMode == "DEEPSEEK READY"
 end
 
 local function colorFromHex(value, fallback)
@@ -225,15 +225,16 @@ local function callWorkerGenerate(player, payload)
 			element = elementName,
 			quality = qualityName,
 			prompt = promptText,
+			provider = payload.provider == "DEEPSEEK" and "DEEPSEEK" or "AUTO",
 			mode = payload.mode,
 		})
 	end)
 	if ok and result then
-		if source == "external" then
+		if source == "cloudflare" or source == "deepseek" then
 			local converted = workerSpecToPack(result, promptText)
 			if converted then
-				workerMode = "API LIVE"
-				return converted, "API LIVE"
+				workerMode = source == "cloudflare" and "CF LIVE" or "DEEPSEEK LIVE"
+				return converted, workerMode
 			end
 		elseif source == "local" then
 			workerMode = "AI OFFLINE"
@@ -242,7 +243,7 @@ local function callWorkerGenerate(player, payload)
 	end
 
 	local reason = string.lower(tostring(source or ""))
-	if string.find(reason, "bansos_api_key secret is not configured", 1, true) then
+	if string.find(reason, "bansos_api_key secret is not configured", 1, true) or string.find(reason, "fallback key is not configured", 1, true) then
 		workerMode = "API KEY NEEDED"
 		return nil, workerMode
 	end
