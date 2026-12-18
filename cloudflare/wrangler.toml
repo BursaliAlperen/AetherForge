@@ -18,7 +18,7 @@ storage = "sqlite"
 
 [vars]
 APP_ENV = "production"
-AI_MODEL_HIGH = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+AI_MODEL_HIGH = "@cf/meta/llama-3-8b-instruct"
 AI_MODEL_ULTRA = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 AI_MODEL_EXTREME = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 
