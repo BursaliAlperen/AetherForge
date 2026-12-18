@@ -33,8 +33,20 @@ const LAYER_SCHEMA = {
     sizeStart: { type: "number", minimum: 0, maximum: 50 },
     sizeEnd: { type: "number", minimum: 0, maximum: 50 },
     rate: { type: "number", minimum: 0, maximum: 1000 },
+    offsetX: { type: "number", minimum: -30, maximum: 30 },
+    offsetY: { type: "number", minimum: -30, maximum: 30 },
+    offsetZ: { type: "number", minimum: -30, maximum: 30 },
+    width0: { type: "number", minimum: 0.05, maximum: 30 },
+    width1: { type: "number", minimum: 0.01, maximum: 20 },
+    beamLength: { type: "number", minimum: 0, maximum: 80 },
+    arcHeight: { type: "number", minimum: -30, maximum: 30 },
+    delay: { type: "number", minimum: 0, maximum: 8 },
+    drag: { type: "number", minimum: 0, maximum: 20 },
+    spreadX: { type: "number", minimum: 0, maximum: 180 },
+    spreadY: { type: "number", minimum: 0, maximum: 180 },
+    rotation: { type: "number", minimum: -360, maximum: 360 },
   },
-  required: ["name","kind","textureKey","lightEmission","lightInfluence","brightness","zOffset","emitCount","lifetime","speed","sizeStart","sizeEnd","rate"],
+  required: ["name","kind","textureKey","lightEmission","lightInfluence","brightness","zOffset","emitCount","lifetime","speed","sizeStart","sizeEnd","rate","offsetX","offsetY","offsetZ","width0","width1","beamLength","arcHeight","delay","drag","spreadX","spreadY","rotation"],
   additionalProperties: false,
 };
 const OUTPUT_SCHEMA = {
@@ -131,6 +143,18 @@ function repairLayer(raw, element, quality, prompt, slot, index) {
     sizeStart: clamp(v.sizeStart,0,50,seeded(seed,8,1,9)*q),
     sizeEnd: clamp(v.sizeEnd,0,50,seeded(seed,9,0.05,2.5)*q),
     rate: clamp(v.rate,0,1000,0),
+    offsetX: clamp(v.offsetX,-30,30,seeded(seed,10,-5,5)),
+    offsetY: clamp(v.offsetY,-30,30,seeded(seed,11,-3,9)),
+    offsetZ: clamp(v.offsetZ,-30,30,seeded(seed,12,-5,5)),
+    width0: clamp(v.width0,0.05,30,seeded(seed,13,1,8)),
+    width1: clamp(v.width1,0.01,20,seeded(seed,14,0.1,2)),
+    beamLength: clamp(v.beamLength,0,80,seeded(seed,15,8,36)),
+    arcHeight: clamp(v.arcHeight,-30,30,seeded(seed,16,-6,10)),
+    delay: clamp(v.delay,0,8,seeded(seed,17,0,0.45)),
+    drag: clamp(v.drag,0,20,seeded(seed,18,0.5,4)),
+    spreadX: clamp(v.spreadX,0,180,seeded(seed,19,20,90)),
+    spreadY: clamp(v.spreadY,0,180,seeded(seed,20,18,80)),
+    rotation: clamp(v.rotation,-360,360,seeded(seed,21,-180,180)),
   };
 }
 function extractObject(result) {
@@ -191,6 +215,7 @@ function systemPrompt(body) {
     "VFX ONLY. No sounds, animations, UI, combat code, damage scripts, or mesh models. Use only ParticleEmitter, Beam, Trail, NeonRing, CoreFlash.",
     "Use only verified texture keys: Smoke, Impact, Spark, Beam, BeamAlt, Inferno, BaseplateStud. Never output raw asset IDs. Do not use BaseplateStud as a particle sprite.",
     "Every layer must define all fields. emitCount must be an integer >= 1. Keep numeric values within the schema ranges.",
+    "Design each layer's own 3D world-space offsetX/offsetY/offsetZ, rotation, spread, width, beamLength, arcHeight, delay and drag. Do not use a repeated radial layout. Arrange layers to create the exact requested silhouette and motion; every skill gets its own geometry and timing.",
     "Keep the art direction Anime Stylized: sharp readable silhouettes, layered glow, crisp high-contrast cores, controlled particles, intentional negative space, cohesive elemental palette.",
     "Requested element hint: "+body.element+". If AUTO, invent the visual identity from the prompt and category rather than defaulting to fire. Its identity must be unmistakable in physics and shapes, not just color.",
     "All supported elements: "+ELEMENTS.join(", ")+".",
@@ -209,7 +234,7 @@ async function generate(env, body) {
       {role:"user",content:"Create the six original VFX skills now. Make every skill structurally unique. Return only schema-valid JSON."}
     ],
     response_format: RESPONSE_FORMAT,
-    max_tokens: body.quality==="Extreme" ? 8192 : body.quality==="Ultra" ? 7000 : 5200,
+    max_tokens: body.quality==="Extreme" ? 12288 : body.quality==="Ultra" ? 10000 : 7600,
     temperature: 0.92,
   });
   return normalizeModel(extractObject(result),body.element,body.quality,body.prompt||"");
