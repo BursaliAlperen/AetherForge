@@ -92,10 +92,14 @@ export default {
 const brief=briefs[selectedType]||"Create a coherent effect with a readable core, supporting motion layers and a finishing accent.";
 const previous=mode==="improve"&&input.previousSpec?JSON.stringify(input.previousSpec).slice(0,9000):"none";
 const userPrompt=(mode==="improve"?"IMPROVE the supplied existing specification. Preserve its identity but upgrade weak layers and add complementary layers. Existing spec: "+previous+"\\n":"Create a new effect.\\n")+"Selected effect type: "+selectedType+"\\nART-DIRECTION: "+brief+"\\nVisual style: "+style+"\\nQuality target: "+quality+"\\nTexture selection: "+textureMode+" (Auto Best means choose best semantic match; named category means prioritize that family).\\nUser concept: "+prompt+"\\nTEXTURE CATALOG: "+JSON.stringify(TEXTURE_OPTIONS)+"\\nReturn JSON with 8–12 DISTINCT layers for Ultra/Cinematic (6–8 for Performance/High). Every layer must choose a matching allowlisted textureId or empty. Add role-specific variation in emission direction, rate, count, lifetime, speed, spread, drag, rotation, size and transparency. Make the layers read as one designed composition, not generic repeated bursts. No 3D geometry." ;
-  let result;
-  try{
-   result=await env.AI.run(MODEL,{messages:[{role:"system",content:SYSTEM},{role:"user",content:userPrompt}],max_tokens:2600,temperature:.55,response_format:{type:"json_object"}});
-  }catch(e){return json({ok:false,error:"Workers AI inference failed",detail:String(e).slice(0,300)},502)}
+  let result=null,usedModel=null,lastError=null;
+  for(const model of MODELS){
+   try{
+    result=await env.AI.run(model,{messages:[{role:"system",content:SYSTEM},{role:"user",content:userPrompt}],max_tokens:4200,temperature:.45,response_format:{type:"json_object"}});
+    usedModel=model; break;
+   }catch(e){lastError=String(e).slice(0,240)}
+  }
+  if(!result)return json({ok:false,error:"All configured free Workers AI models failed",detail:lastError,models:MODELS},502)
   let raw=result?.response||result?.result||result?.choices?.[0]?.message?.content||"";
   if(typeof raw!=="string")raw=JSON.stringify(raw);
   let spec;try{const clean=raw.replace(/^```(?:json)?/i,"").replace(/```$/,"").trim();spec=JSON.parse(clean)}catch{return json({ok:false,error:"AI returned invalid JSON",detail:raw.slice(0,500)},502)}
