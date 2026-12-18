@@ -77,14 +77,21 @@ local function checkWorkerHealth()
 		})
 	end)
 	if ok and response and response.Success then
-		workerMode = "CF READY"
+		local decodedOk, health = pcall(function() return HttpService:JSONDecode(response.Body) end)
+		if decodedOk and type(health) == "table" and health.configured == true then
+			workerMode = "API READY"
+		elseif decodedOk and type(health) == "table" and health.configured == false then
+			workerMode = "API KEY NEEDED"
+		else
+			workerMode = "AI OFFLINE"
+		end
 	else
 		workerMode = "AI OFFLINE"
 	end
 	for _, player in ipairs(Players:GetPlayers()) do
 		evWorkerStatus:FireClient(player, { kind = "worker", mode = workerMode })
 	end
-	return workerMode == "CF READY"
+	return workerMode == "API READY"
 end
 
 local function colorFromHex(value, fallback)
@@ -222,11 +229,11 @@ local function callWorkerGenerate(player, payload)
 		})
 	end)
 	if ok and result then
-		if source == "cloudflare" then
+		if source == "external" then
 			local converted = workerSpecToPack(result, promptText)
 			if converted then
-				workerMode = "CF LIVE"
-				return converted, "CF LIVE"
+				workerMode = "API LIVE"
+				return converted, "API LIVE"
 			end
 		elseif source == "local" then
 			workerMode = "AI OFFLINE"
@@ -235,7 +242,11 @@ local function callWorkerGenerate(player, payload)
 	end
 
 	local reason = string.lower(tostring(source or ""))
-	if string.find(reason, "daily free allocation", 1, true) or string.find(reason, "neurons", 1, true) then
+	if string.find(reason, "bansos_api_key secret is not configured", 1, true) then
+		workerMode = "API KEY NEEDED"
+		return nil, workerMode
+	end
+	if string.find(reason, "quota", 1, true) or string.find(reason, "rate limit", 1, true) then
 		workerMode = "AI QUOTA"
 		return nil, workerMode
 	end
