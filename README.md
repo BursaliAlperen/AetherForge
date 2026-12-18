@@ -63,6 +63,7 @@ BaseplateStud is a surface texture, not a particle sprite; the other six keys ar
 - Server bridge: [roblox/CloudflareSkillBridge.lua](roblox/CloudflareSkillBridge.lua)
 - Server integration: [roblox/AetherForgeServer.server.lua](roblox/AetherForgeServer.server.lua)
 - Verified texture map: [roblox/TextureLibrary.lua](roblox/TextureLibrary.lua)
+- VFX-only effect runtime: [roblox/EffectFactory.lua](roblox/EffectFactory.lua)
 - Module exporter: [roblox/SkillGenerator.lua](roblox/SkillGenerator.lua)
 
 The old cloudflare/worker.js remains imported by src/index.ts as a compatibility module for existing /v1 routes and the deployed VFXJobs Durable Object; it is not deployed as the entrypoint. AetherForgeGitHub*.lua files are retained as legacy references. Wrangler deploys only cloudflare/src/index.ts.
