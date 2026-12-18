@@ -94,7 +94,7 @@ The Roblox Secrets Store is the recommended production credential store. The tem
 
 - Only the server calls HttpService:RequestAsync; the bearer secret is never sent to a client.
 - The bridge applies a per-player cooldown, blocks overlapping requests, uses pcall, and falls back through the supplied local SkillGenerator callback on timeout, HTTP failure, invalid JSON, or schema rejection.
-- Roblox RequestAsync has no native timeout parameter. The bridge races the request against a 12-second task timeout; a timed-out HTTP operation cannot be cancelled, but its late result is ignored.
+- The bridge sets HttpService RequestAsync Timeout to 12 seconds and also uses a task-level timeout guard. Any timeout or request error goes through the local SkillGenerator fallback.
 - Every returned layer must use a key found in TextureLibrary.Verified and its value must match the seven IDs listed above. Unknown keys/IDs are rejected.
 - The Worker applies a per-isolate IP rate guard (8 requests per minute). It is best-effort across Cloudflare isolates, not a globally coordinated quota. For strict global enforcement, add a Durable Object or Cloudflare Rate Limiting binding with a real provisioned namespace.
 - BaseplateStud is allowlisted because it was supplied, but it is a surface texture, not a particle sprite. Prefer the other six keys for particle layers.
