@@ -18,9 +18,9 @@ storage = "sqlite"
 
 [vars]
 APP_ENV = "production"
-AI_MODEL_HIGH = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
-AI_MODEL_ULTRA = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
-AI_MODEL_EXTREME = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+AI_MODEL_HIGH = "@cf/zai-org/glm-4.7-flash"
+AI_MODEL_ULTRA = "@cf/zai-org/glm-4.7-flash"
+AI_MODEL_EXTREME = "@cf/zai-org/glm-4.7-flash"
 
 [observability]
 enabled = true
