@@ -41,3 +41,12 @@ Roblox ViewportFrame does not natively render ParticleEmitter instances. A previ
 - Texture IDs in the manifest remain unverified; the model is instructed not to invent asset IDs.
 - Generated ModuleScript source is a 2D ParticleEmitter implementation. Validate in Roblox Studio before production.
 
+
+
+## Latest rendering and agent fixes (2026-12-18)
+- The Cloudflare Worker now runs a multi-turn VFX agent: the last 12 chat messages are sent as context, so follow-up edits can preserve the current effect identity.
+- The system prompt enforces one consistent selected art direction and a single coherent palette across all layers; it requests 8–12 distinct 2D ParticleEmitter layers with effect-specific composition.
+- To eliminate opaque black/white borders from unverified public textures, generation now restricts automatic texture assignment to Roblox built-in transparent particle sprite paths. The 104-entry candidate catalog remains in the manifest, but external candidates are not considered safe until their alpha channel and availability are verified. Category fallbacks cover flame, smoke, impact, aura, beam, slash and rune.
+- Built-in `rbxasset://` paths are now displayed without incorrectly prefixing `rbxassetid://` in the texture preview card.
+- Workers AI uses the free Cloudflare AI binding and `@cf/zai-org/glm-4.7-flash`; no Gemini key or AI Gateway is required. The UI now calls this Workers AI rather than claiming an AI Gateway connection.
+- The Worker was deployed successfully. Roblox Studio's live HTTP request to the Worker timed out during this test, so end-to-end Roblox generation is not yet verified in this Rustudio session.
