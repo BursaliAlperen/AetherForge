@@ -139,7 +139,7 @@ local function workerSpecToPack(data, promptText)
 		accentColor = elData.Accent,
 	}
 
-	for _, workerSkill in ipairs(data.skills) do
+	for skillIndex, workerSkill in ipairs(data.skills) do
 		local recipeLayers = {}
 		for layerIndex, layer in ipairs(workerSkill.layers or {}) do
 			local textureId = TextureLibrary.Verified[layer.textureKey]
@@ -150,12 +150,14 @@ local function workerSpecToPack(data, promptText)
 			local startSize = math.clamp(tonumber(layer.sizeStart) or 1, 0, 50)
 			local endSize = math.clamp(tonumber(layer.sizeEnd) or 0.1, 0, 50)
 			local speed = math.clamp(tonumber(layer.speed) or 0, 0, 100)
+			local phase = (layerIndex * 2.399) + (skillIndex * 1.137)
+			local radius = (layerIndex % 4) * 0.62 + (skillIndex % 3) * 0.28
 			table.insert(recipeLayers, {
 				name = tostring(layer.name or ("Layer" .. layerIndex)),
 				kind = WORKER_KIND_MAP[layer.kind] or "Emitter",
 				textureRole = layer.textureKey,
 				texture = textureId,
-				offset = Vector3.new(0, 0, math.clamp(tonumber(layer.zOffset) or 0, -10, 10) * 0.12),
+				offset = Vector3.new(math.cos(phase) * radius, ((layerIndex % 5) - 2) * 0.72 + math.sin(phase) * 0.35, math.clamp(tonumber(layer.zOffset) or 0, -10, 10) * 0.12),
 				colorMode = "PrimaryToAccent",
 				emitCount = math.clamp(math.floor((tonumber(layer.emitCount) or 1) + 0.5), 1, 60),
 				rate = math.clamp(math.floor(tonumber(layer.rate) or 0), 0, 1000),
@@ -167,17 +169,22 @@ local function workerSpecToPack(data, promptText)
 				sizeStart = math.max(0.05, startSize),
 				sizeMid = math.max(0.05, (startSize + endSize) * 0.5),
 				sizeEnd = math.max(0.1, endSize),
-				spread = Vector2.new(42, 42),
-				drag = 1.4,
+				spread = Vector2.new(22 + ((layerIndex * 17 + skillIndex * 9) % 58), 18 + ((layerIndex * 13 + skillIndex * 11) % 54)),
+				rotSpeedMin = -70 - ((layerIndex * 19 + skillIndex * 7) % 120),
+				rotSpeedMax = 70 + ((layerIndex * 23 + skillIndex * 5) % 150),
+				acceleration = Vector3.new(math.cos(phase) * 3.2, math.sin(phase) * 4.5, 0),
+				orientation = (layerIndex % 3 == 0) and "VelocityParallel" or "FacingCamera",
+				drag = 1.0 + ((layerIndex + skillIndex) % 5) * 0.42,
 				brightness = math.clamp(tonumber(layer.brightness) or 5, 0.1, 8),
 				lightEmission = math.clamp(tonumber(layer.lightEmission) or 0.8, 0, 1),
 				lightInfluence = math.clamp(tonumber(layer.lightInfluence) or 0.2, 0, 1),
 				zOffset = math.clamp(tonumber(layer.zOffset) or 0, -10, 10),
 				delay = (layerIndex - 1) * 0.024,
 				duration = life,
-				width0 = math.max(0.2, startSize),
-				width1 = math.max(0.05, endSize),
-				beamLength = math.max(4, speed * 1.5),
+				width0 = math.max(0.2, startSize * (0.42 + (layerIndex % 4) * 0.12)),
+				width1 = math.max(0.05, endSize * 0.28),
+				beamLength = math.max(4, speed * (1.1 + (skillIndex % 3) * 0.42)),
+				arcHeight = ((layerIndex % 5) - 2) * 1.15,
 			})
 		end
 
