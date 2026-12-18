@@ -4,7 +4,7 @@ export { VFXJobs };
 const ELEMENTS = [
   "FIRE","ICE","LIGHTNING","WATER","WIND","EARTH","VOID","SOLAR","LUNAR","PLASMA","SHADOW",
   "LIGHT","CRYSTAL","MAGMA","NATURE","BLOOD","GRAVITY","TIME","SPACE","SOUND","POISON",
-  "METAL","SAND","STORM","SPIRIT","ARCANE","ASTRAL","DRAGON","PHOENIX","FROST","CURSE","COSMIC"
+  "METAL","SAND","STORM","SPIRIT","ARCANE","ASTRAL","DRAGON","PHOENIX","FROST","CURSE","COSMIC","AUTO"
 ];
 const QUALITIES = ["High","Ultra","Extreme"];
 const SLOTS = ["Z","X","C","V","B","M2"];
@@ -41,6 +41,7 @@ const OUTPUT_SCHEMA = {
   type: "object",
   properties: {
     element: { type: "string", enum: ELEMENTS },
+    category: { type: "string", minLength: 2, maxLength: 48 },
     style: { type: "string", enum: ["Anime Stylized"] },
     quality: { type: "string", enum: QUALITIES },
     skills: {
@@ -62,7 +63,7 @@ const OUTPUT_SCHEMA = {
       },
     },
   },
-  required: ["element","style","quality","skills"],
+  required: ["element","category","style","quality","skills"],
   additionalProperties: false,
 };
 const RESPONSE_FORMAT = { type: "json_schema", schema: OUTPUT_SCHEMA };
@@ -174,12 +175,15 @@ function normalizeModel(raw, element, quality, prompt) {
       layers,
     });
   }
-  return {element,style:"Anime Stylized",quality,skills:normalized.map(({signature,...skill})=>skill)};
+  const category = cleanText(root.category, "Original VFX", 48);
+  return {element,category,style:"Anime Stylized",quality,skills:normalized.map(({signature,...skill})=>skill)};
 }
 function systemPrompt(body) {
   return [
     "You are the principal VFX technical artist and procedural spell designer for AetherForge Magic Lab.",
-    "Design original Roblox VFX from the user's brief. This is not a library lookup and not a template recolor task.",
+    "Design any kind of original Roblox VFX from the user's brief. Do not restrict output to elemental magic, fire, or a fixed list of VFX categories. This is not a library lookup and not a template recolor task.",
+    "Automatically classify the brief into a concise category such as black hole, meteor rain, portal, slash, beam, aura, explosion, shield, summon, water creature, time distortion, or another category that best fits. Return that category in the category field.",
+    "The prompt is limited to 100 characters. Interpret the exact visual request; do not force an elemental theme if the prompt does not ask for one. If element is AUTO, infer visual material, motion, palette, and shapes from the category and prompt. Element is only a palette/physics hint, never a category restriction.",
     "Return one JSON object only, matching the supplied JSON Schema. No markdown.",
     "Generate exactly six independently designed skills in slot order Z, X, C, V, B, M2. Each must have exactly ten original visual layers.",
     "Every skill must have a different silhouette, motion language, spatial layout, timing rhythm, and layer composition. Do not reuse the same layer sequence, counts, or effectType. Do not merely recolor another skill.",
@@ -188,11 +192,11 @@ function systemPrompt(body) {
     "Use only verified texture keys: Smoke, Impact, Spark, Beam, BeamAlt, Inferno, BaseplateStud. Never output raw asset IDs. Do not use BaseplateStud as a particle sprite.",
     "Every layer must define all fields. emitCount must be an integer >= 1. Keep numeric values within the schema ranges.",
     "Keep the art direction Anime Stylized: sharp readable silhouettes, layered glow, crisp high-contrast cores, controlled particles, intentional negative space, cohesive elemental palette.",
-    "The selected element is "+body.element+". Its identity must be unmistakable in physics and shapes, not just color.",
+    "Requested element hint: "+body.element+". If AUTO, invent the visual identity from the prompt and category rather than defaulting to fire. Its identity must be unmistakable in physics and shapes, not just color.",
     "All supported elements: "+ELEMENTS.join(", ")+".",
     "Quality "+body.quality+": "+(body.quality==="High"?"clean efficient composition, moderate particle density":body.quality==="Ultra"?"dense multi-pass composition, refined motion and strong silhouettes":"extreme detail, carefully layered micro-particles, multiple spatial planes, premium anime impact design")+".",
     "Slot intent is loose guidance only: Z quick signature technique, X directional technique, C field/control, V defensive/spatial, B large construct, M2 ultimate. Invent a different visual concept for each slot.",
-    "Element: "+body.element+". Quality: "+body.quality+". User brief: "+(body.prompt||"Invent a coherent six-skill moveset for this element."),
+    "Element hint: "+body.element+". Quality: "+body.quality+". User brief: "+(body.prompt||"Create an original anime-stylized VFX concept."),
   ].join("\n");
 }
 async function generate(env, body) {
@@ -244,11 +248,11 @@ export default {
     try { input=JSON.parse(raw); } catch { return json({error:"Invalid JSON"},400); }
     if (!input || typeof input!=="object") return json({error:"Expected JSON object"},400);
     const body=input;
-    if (!oneOf(body.element,ELEMENTS)) return json({error:"Invalid element",allowed:ELEMENTS},400);
+    if (body.element!==undefined && body.element!=="AUTO" && !oneOf(body.element,ELEMENTS)) return json({error:"Invalid element",allowed:ELEMENTS},400);
     if (!oneOf(body.quality,QUALITIES)) return json({error:"Invalid quality",allowed:QUALITIES},400);
-    if (body.prompt!==undefined && (typeof body.prompt!=="string" || body.prompt.length>1200)) return json({error:"prompt must be a string up to 1200 characters"},400);
+    if (body.prompt!==undefined && (typeof body.prompt!=="string" || body.prompt.length>100)) return json({error:"prompt must be a string up to 100 characters"},400);
     const requestBody = {
-      element:body.element, quality:body.quality,
+      element:body.element || "AUTO", quality:body.quality,
       prompt:typeof body.prompt==="string" ? body.prompt.replace(/[\u0000-\u001f]/g," ").trim() : undefined,
     };
     try {
