@@ -94,17 +94,24 @@ export default {
 const brief=briefs[selectedType]||"Create a coherent effect with a readable core, supporting motion layers and a finishing accent.";
 const previous=mode==="improve"&&input.previousSpec?JSON.stringify(input.previousSpec).slice(0,9000):"none";
 const userPrompt=(mode==="improve"?"IMPROVE the supplied existing specification. Preserve its identity but upgrade weak layers and add complementary layers. Existing spec: "+previous+"\\n":"Create a new effect.\\n")+"Selected effect type: "+selectedType+"\\nART-DIRECTION: "+brief+"\\nVisual style: "+style+"\\nQuality target: "+quality+"\\nTexture selection: "+textureMode+" (Auto Best means choose best semantic match; named category means prioritize that family).\\nUser concept: "+prompt+"\\nTEXTURE CATALOG: "+JSON.stringify(TEXTURE_OPTIONS)+"\\nReturn JSON with 8–12 DISTINCT layers for Ultra/Cinematic (6–8 for Performance/High). Every layer must choose a matching allowlisted textureId or empty. Add role-specific variation in emission direction, rate, count, lifetime, speed, spread, drag, rotation, size and transparency. Make the layers read as one designed composition, not generic repeated bursts. No 3D geometry." ;
-  let result=null,usedModel=null,lastError=null;
-  for(const model of MODELS){
+  let result=null,usedModel=null,lastError=null,raw="";
+  for(const model of modelOrder){
    try{
-    result=await env.AI.run(model,{messages:[{role:"system",content:SYSTEM},{role:"user",content:userPrompt}],max_tokens:2400,temperature:.35,response_format:{type:"json_object"}});
-    usedModel=model; break;
-   }catch(e){lastError=String(e).slice(0,240)}
+    const modelOptions={messages:[{role:"system",content:SYSTEM},{role:"user",content:userPrompt}],max_completion_tokens:2400,temperature:.35,response_format:{type:"json_object"}};
+    if(model==="@cf/zai-org/glm-4.7-flash"){
+     modelOptions.chat_template_kwargs={enable_thinking:false,clear_thinking:true};
+     modelOptions.reasoning_effort=null;
+    }
+    const candidate=await env.AI.run(model,modelOptions);
+    let candidateRaw=candidate?.response||candidate?.result||candidate?.choices?.[0]?.message?.content||"";
+    if(typeof candidateRaw!=="string")candidateRaw=JSON.stringify(candidateRaw);
+    if(candidateRaw.trim()){
+     result=candidate; raw=candidateRaw; usedModel=model; break;
+    }
+    lastError=model+" returned no final text";
+   }catch(e){lastError=model+": "+String(e).slice(0,200)}
   }
-  if(!result)return json({ok:false,error:"All configured free Workers AI models failed",detail:lastError,models:MODELS},502)
-  let raw=result?.response||result?.result||result?.choices?.[0]?.message?.content||"";
-  if(typeof raw!=="string")raw=JSON.stringify(raw);
-  if(!raw) return json({ok:false,error:"AI returned empty content",debug:JSON.stringify(result).slice(0,2500),model:usedModel},502);
+  if(!result||!raw)return json({ok:false,error:"All configured free Workers AI models returned no usable text",detail:lastError,models:modelOrder},502);
   let spec;try{const clean=raw.replace(/^```(?:json)?/i,"").replace(/```$/,"").trim();spec=JSON.parse(clean)}catch{return json({ok:false,error:"AI returned invalid JSON",detail:raw.slice(0,500)},502)}
   const normalized=normalize(spec,selectedType,textureMode,prompt);
   if(normalized.layers.length<6)return json({ok:false,error:"AI returned fewer than six useful layers. Retry Generate or Improve."},502);
