@@ -35,9 +35,11 @@ function normalize(s,selectedType,textureMode,prompt){
   const supplied=String(l.textureId||"");
   const valid=TEXTURES.includes(supplied);
   const textureId=valid?supplied:autoTexture;
+  const textureMeta=TEXTURE_OPTIONS.find(t=>t.id===textureId);
+  const forcedDirection=selectedType==="Flame Rain"?"Bottom":selectedType==="Beam"?"Front":selectedType==="Meteor"?"Bottom":null;
   return {
-  name:String(l.name||("Layer "+(i+1))).slice(0,40),role:String(l.role||"sprite layer").slice(0,80),emissionDirection:["Top","Bottom","Left","Right","Front","Back"].includes(l.emissionDirection)?l.emissionDirection:"Top",
-  textureId,rate:clamp(l.rate,0,80,0),emitCount:clamp(l.emitCount,0,160,30),
+  name:String(l.name||("Layer "+(i+1))).slice(0,40),role:String(l.role||"sprite layer").slice(0,80),emissionDirection:forcedDirection||(["Top","Bottom","Left","Right","Front","Back"].includes(l.emissionDirection)?l.emissionDirection:"Top"),
+  textureId,flipbookGrid:textureMeta?.grid||"None",rate:clamp(l.rate,0,80,0),emitCount:clamp(l.emitCount,0,160,30),
   lifetimeMin:clamp(l.lifetimeMin,.1,5,.35),lifetimeMax:clamp(l.lifetimeMax,.1,6,.9),
   speedMin:clamp(l.speedMin,0,100,2),speedMax:clamp(l.speedMax,0,120,8),
   spreadX:clamp(l.spreadX,0,180,35),spreadY:clamp(l.spreadY,0,180,35),
