@@ -1,6 +1,6 @@
 {
   "schema": "aetherforge.roblox.v1",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "AetherForge Roblox runtime manifest. Data only; no remote code execution.",
   "textureCategories": [
     {
@@ -163,11 +163,11 @@
     }
   ],
   "generation": {
-    "provider": "homestead",
+    "provider": "google-gemini",
     "configured": false,
     "endpoint": null,
-    "model": "Homestead",
-    "note": "No verified public generation API endpoint is configured. The Roblox client uses deterministic local templates; connect a documented AI provider through a trusted backend to enable model generation."
+    "model": "gemini-3.8-flash",
+    "note": "Gemini Worker adapter is in cloudflare/worker.js. Deploy the Worker and configure GEMINI_API_KEY plus AETHERFORGE_BRIDGE_TOKEN before enabling the Roblox server bridge."
   },
   "assetPolicy": "Asset IDs below were supplied by the project owner; not independently verified for availability, permissions, moderation, or visual content."
 }
