@@ -1,6 +1,6 @@
 {
   "schema": "aetherforge.roblox.v1",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "AetherForge Roblox runtime manifest. Data only; no remote code execution.",
   "textureCategories": [
     {
@@ -52,12 +52,122 @@
       "verifiedCount": 0
     }
   ],
-  "assets": [],
+  "assets": [
+    {
+      "id": "125642517214853",
+      "name": "Anime Flame Wisps",
+      "category": "flame",
+      "flipbookGrid": "Grid4x4",
+      "frames": 16,
+      "source": "user-provided",
+      "verified": false
+    },
+    {
+      "id": "115360200531267",
+      "name": "Spiral Embers",
+      "category": "flame",
+      "flipbookGrid": "Grid4x4",
+      "frames": 16,
+      "source": "user-provided",
+      "verified": false
+    },
+    {
+      "id": "7484042555",
+      "name": "Cinder Sparks",
+      "category": "impact",
+      "flipbookGrid": "None",
+      "frames": 1,
+      "source": "user-provided",
+      "verified": false
+    },
+    {
+      "id": "8388159816",
+      "name": "Flame Rings",
+      "category": "impact",
+      "flipbookGrid": "None",
+      "frames": 1,
+      "source": "user-provided",
+      "verified": false
+    },
+    {
+      "id": "7511840121",
+      "name": "Core Beam",
+      "category": "beam",
+      "flipbookGrid": "None",
+      "frames": 1,
+      "source": "user-provided",
+      "verified": false
+    },
+    {
+      "id": "7435090396",
+      "name": "Volcanic Smoke",
+      "category": "smoke",
+      "flipbookGrid": "None",
+      "frames": 1,
+      "source": "user-provided",
+      "verified": false
+    },
+    {
+      "id": "104640407878363",
+      "name": "Impact Burst",
+      "category": "impact",
+      "flipbookGrid": "None",
+      "frames": 1,
+      "source": "user-provided",
+      "verified": false
+    },
+    {
+      "id": "7483882144",
+      "name": "Embers and Sparks",
+      "category": "flame",
+      "flipbookGrid": "None",
+      "frames": 1,
+      "source": "user-provided",
+      "verified": false
+    },
+    {
+      "id": "7382246703",
+      "name": "Energy Beam",
+      "category": "beam",
+      "flipbookGrid": "None",
+      "frames": 1,
+      "source": "user-provided",
+      "verified": false
+    },
+    {
+      "id": "10418703650",
+      "name": "Rotating Inferno",
+      "category": "flame",
+      "flipbookGrid": "None",
+      "frames": 1,
+      "source": "user-provided",
+      "verified": false
+    },
+    {
+      "id": "9922947813",
+      "name": "Smoke Mist Cloud",
+      "category": "smoke",
+      "flipbookGrid": "None",
+      "frames": 1,
+      "source": "user-provided",
+      "verified": false
+    },
+    {
+      "id": "7382243964",
+      "name": "Core Flame Streak",
+      "category": "flame",
+      "flipbookGrid": "None",
+      "frames": 1,
+      "source": "user-provided",
+      "verified": false
+    }
+  ],
   "generation": {
     "provider": "homestead",
     "configured": false,
     "endpoint": null,
     "model": "Homestead",
-    "note": "Set a verified provider endpoint in the secure backend; never put API keys in Roblox client scripts."
-  }
+    "note": "No verified public generation API endpoint is configured. The Roblox client uses deterministic local templates; connect a documented AI provider through a trusted backend to enable model generation."
+  },
+  "assetPolicy": "Asset IDs below were supplied by the project owner; not independently verified for availability, permissions, moderation, or visual content."
 }
