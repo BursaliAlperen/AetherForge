@@ -1,41 +1,43 @@
 # AetherForge
 
-Anime-style Roblox ability and VFX **ModuleScript generator**.
-
-AetherForge turns an ability concept into one copy-ready Luau ModuleScript for Roblox Studio.
+AetherForge is a Roblox in-experience anime VFX generator prototype. Its target workflow is prompt → structured VFX design → Roblox-native 3D geometry + 2D particle/flipbook layers → one copy-ready Luau ModuleScript.
 
 ## Product rules
-- One generated skill set = one ModuleScript.
-- Copy/paste source into a ModuleScript in Studio.
-- No RBXM/RBXMXL downloads, model imports, texture downloads, or separate asset packages.
-- Prefer Roblox-native effects. Never invent asset IDs.
-- Temporary effects must clean themselves up.
+- The primary product is a Roblox Experience, not just a browser website.
+- One generated skill/effect package = one copy-ready ModuleScript.
+- No RBXM/RBXMXL downloads, model imports, texture downloads, or separate asset packages as generated output.
+- Prefer Roblox-native effects. Never invent Roblox asset IDs.
+- Temporary preview effects must clean themselves up.
 - Damage, hit detection, range, and cooldown validation must be server-authoritative.
+- GitHub delivers data/configuration only; never execute arbitrary downloaded Luau.
 
-## Current prototype
-The browser prototype is in `web/` and uses the screenshot-inspired AQUIL / Homestead v1 interface. It creates one copy-ready ModuleScript with per-layer ParticleEmitter textures, configurable flipbook grids/FPS, and animated 3D Roblox geometry (pillars, rings, meteors, spears, nova cores and phoenix wings). The sprite / flipbook / decal texture catalog is in `web/sprite-library.json`; see `docs/SPRITE-FLIPBOOK-LIBRARY.md` for usage and verification notes. The generator also supports 1×–5× world-scale presets for larger VFX. It is **not yet connected to an AI model**.
+## Roblox Studio integration
+The current Roblox prototype uses exactly two bootstrap scripts:
+1. `roblox/AetherForgeGitHub.server.lua` → `ServerScriptService`
+2. `roblox/AetherForgeGitHub.client.lua` → `StarterPlayer/StarterPlayerScripts`
 
-## Roblox workflow
-1. Describe the ability in AetherForge.
-2. Generate and copy the single Luau ModuleScript.
-3. Paste it into a ModuleScript in Roblox Studio.
-4. Require that local ModuleScript from a Script or LocalScript.
+Enable **Allow HTTP Requests** in Experience Settings > Security. The server fetches and validates the data-only manifest; the client builds the in-experience generator UI and local preview.
 
-### Roblox runtime limitation
-Standard Roblox experiences cannot fetch arbitrary Luau source from GitHub with HttpService and execute it. `loadstring` is restricted and is not a general-purpose solution. GitHub hosts AetherForge source and templates; generated code is copied into Studio and required locally.
+Current preview structures are intentionally distinct:
+- **Beam:** Attachment-based Roblox Beam.
+- **Crater:** raised rock rim and expanding ground ring.
+- **Fireball:** moving 3D projectile with Trail and ember burst.
+- **Shockwave:** expanding cylinder rings.
+- **Flame Rain:** falling meteor projectiles.
+- **Aura:** expanding core and ground ring.
 
-## Run
-Open `web/index.html` in a browser. No build step is required.
+See [Roblox Studio integration guide](docs/ROBLOX-STUDIO-INTEGRATION.md).
 
-## Roadmap
-- [x] Single-ModuleScript output contract.
-- [x] Mobile-first generator UI and copy action.
-- [ ] AI generation backend (server-side secrets only).
-- [ ] Luau syntax/safety validation.
-- [x] Homestead v1 screenshot-inspired generator UI.
-- [x] Starter sprite / decal / flipbook texture catalog.
-- [x] ParticleEmitter flipbook layout and FPS configuration.
-- [ ] More distinct element-specific VFX templates.
-- [ ] Automated regression tests.
+## Honest implementation status
+- Roblox generator UI and local structure previews: prototype implemented in the StarterPlayer LocalScript.
+- GitHub manifest bridge: implemented; data only, 60-second server cache.
+- Homestead AI: **not connected**. A verified API endpoint and trusted backend credentials are still required.
+- Roblox texture catalog: manifest categories exist, but there are currently **zero verified asset entries**. The 1,000+ count is a target, not a completed library.
+- Final single-ModuleScript generation/export: not implemented in the Roblox UI yet.
+- Roblox Studio runtime validation: not yet performed; test in a separate experience and inspect Output.
 
-See `docs/PRODUCT-SPEC.md` and `docs/ROBLOX-INTEGRATION.md`.
+## Browser prototype
+The `web/` folder remains an experimental browser prototype. It is not the primary product and does not imply that Homestead AI is connected.
+
+## Security
+Standard Roblox experiences should not fetch arbitrary Luau source from GitHub and execute it. Keep trusted runtime code inside the experience; use GitHub for versioned data/configuration. Keep provider credentials on a trusted backend, never in Roblox client scripts.
