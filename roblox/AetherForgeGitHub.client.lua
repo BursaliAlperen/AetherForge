@@ -173,6 +173,14 @@ historyButton.Activated:Connect(function() refreshHistory(); historyPanel.Visibl
 local previewEmitters={}
 local previewScale=1
 local emitView=true
+local function setGenerating(active,detail)
+ generatingOverlay.Visible=active
+ if active then
+  generatingTitle.Text=detail or "DESIGNING YOUR VFX"
+  generatingDetail.Text="Reading prompt • building layer plan • matching 2D sprites"
+  progressFill.Size=UDim2.new(.08,0,1,0)
+ end
+end
 local function clearWorld()
  for _,entry in ipairs(previewEmitters) do
   if entry.view then pcall(function() entry.view:Destroy() end) end
@@ -241,7 +249,7 @@ local function render(kind,spec)
    emitter.Enabled=emitView
    table.insert(previewEmitters,{emitter=emitter,view=viewEmitter,count=count,rate=rate})
    if viewEmitter then
-    if emitView and rate>0 then viewEmitter:Start() else viewEmitter:Emit(count) end
+    if emitView and rate>0 then viewEmitter:Start() else viewEmitter:Stop(); viewEmitter:Emit(count) end
    elseif not emitView then
     emitter:Emit(count)
    end
@@ -270,7 +278,7 @@ local function moduleSource(kind,spec,promptText)
 -- Effect: __TYPE__
 -- Prompt: __PROMPT__
 -- Pure ParticleEmitter / flipbook sprite composition. No visible Parts, meshes, beams or 3D geometry.
--- Usage: require(path.To.Module).Play(workspace, Vector3.new(0,5,0), Vector3.new(0,0,-1), {})
+-- Usage: local fx=require(path.To.Module).Play(workspace, Vector3.new(0,5,0), Vector3.new(0,0,-1), {Loop=true})\n-- Stop: fx:Stop()  Resume: fx:Resume()  Destroy: fx:Destroy()
 local Debris=game:GetService("Debris")
 local Effect={}
 local DEFAULT_COLOR=Color3.fromRGB(__R__,__G__,__B__)
@@ -283,6 +291,10 @@ function Effect.Play(parent,origin,direction,config)
  local scale=math.clamp(tonumber(config.Scale) or DEFAULT_SCALE,.2,5)
  local color=config.Color or DEFAULT_COLOR
  local folder=Instance.new("Folder"); folder.Name="AetherForge2D_ __TYPE__"; folder.Parent=parent
+  local controller={Folder=folder,Emitters={},Stopped=false}
+  function controller:Stop() self.Stopped=true; for _,em in ipairs(self.Emitters) do em.Enabled=false end end
+  function controller:Resume() self.Stopped=false; for _,em in ipairs(self.Emitters) do em.Enabled=true end end
+  function controller:Destroy() self.Stopped=true; if self.Folder then self.Folder:Destroy() end end
  local anchor=Instance.new("Part"); anchor.Name="InvisibleParticleAnchor"; anchor.Size=Vector3.new(.05,.05,.05); anchor.Transparency=1
  anchor.Anchored=true; anchor.CanCollide=false; anchor.CanTouch=false; anchor.CanQuery=false; anchor.CastShadow=false
  anchor.CFrame=CFrame.lookAt(origin,origin+direction); anchor.Parent=folder
@@ -361,7 +373,7 @@ local function runAI(mode)
   message("Created "..selectedType.." • "..selectedStyle.." • "..selectedQuality..". Layers: "..table.concat(spec.visualLayers or {},", ")..". "..tostring(spec.designNotes or ""),true)
  else
   local reason=type(result)=="table" and result.error or tostring(result)
-  status.Text="AI unavailable: "..tostring(reason).." (local fallback)"
+  status.Text="AI GATEWAY ERROR: "..tostring(reason).." • LOCAL PREVIEW"
   spec={effectType=selectedType,colorRGB={255,105,35},scale=1,particleCount=32,visualLayers={"Core","Glow","Embers"},designNotes="Local fallback; AI not connected",layers={{name="Core Glow",emitCount=60,rate=0,lifetimeMin=.3,lifetimeMax=.7,speedMin=1,speedMax=4,spreadX=45,spreadY=45,lightEmission=1,sizeStart=.2,sizeMid=2,sizeEnd=0,transparencyStart=0,transparencyMid=.2,transparencyEnd=1},{name="Spark Streaks",emitCount=45,rate=0,lifetimeMin=.2,lifetimeMax=.5,speedMin=8,speedMax=18,spreadX=80,spreadY=80,lightEmission=1,sizeStart=.12,sizeMid=.3,sizeEnd=0,transparencyStart=0,transparencyMid=.2,transparencyEnd=1},{name="Soft Smoke",emitCount=30,rate=0,lifetimeMin=.5,lifetimeMax=1.2,speedMin=1,speedMax=3,spreadX=100,spreadY=100,lightEmission=.2,sizeStart=.4,sizeMid=1.8,sizeEnd=2.5,transparencyStart=.4,transparencyMid=.6,transparencyEnd=1}}}
   currentSpec=spec; message("AI gateway is not connected yet. Showing local preview instead. "..tostring(reason),true)
  end
