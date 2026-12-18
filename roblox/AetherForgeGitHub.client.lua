@@ -84,7 +84,13 @@ local qualityBtn=optionButton("QUALITY: "..selectedQuality,.35)
 local textureBtn=optionButton("TEXTURE: AUTO BEST",.20)
 styleBtn.Activated:Connect(function() styleIndex=styleIndex%#styles+1; selectedStyle=styles[styleIndex]; styleBtn.Text="STYLE: "..selectedStyle end)
 qualityBtn.Activated:Connect(function() qualityIndex=qualityIndex%#qualities+1; selectedQuality=qualities[qualityIndex]; qualityBtn.Text="QUALITY: "..selectedQuality end)
-textureBtn.Activated:Connect(function() textureMode=textureMode=="Auto Best" and "Manual" or "Auto Best"; textureBtn.Text="TEXTURE: "..string.upper(textureMode) end)
+local textureModes={"Auto Best","Flame","Smoke","Beam","Impact","Aura","Slash","Rune","Flipbook"}
+local textureIndex=1
+textureBtn.Activated:Connect(function()
+ textureIndex=textureIndex%#textureModes+1
+ textureMode=textureModes[textureIndex]
+ textureBtn.Text="TEXTURE: "..string.upper(textureMode)
+end)
 local prompt=make("TextBox",{Position=UDim2.new(0,10,1,-87),Size=UDim2.new(1,-20,0,42),BackgroundColor3=Color3.fromRGB(247,249,252),TextColor3=Color3.fromRGB(35,48,70),PlaceholderColor3=Color3.fromRGB(135,147,165),PlaceholderText="Describe your effect...",Text="Anime flame vortex with layered fire rings",Font=Enum.Font.Gotham,TextSize=11,TextWrapped=true,ClearTextOnFocus=false,MultiLine=true,TextXAlignment=Enum.TextXAlignment.Left,BorderSizePixel=0},left)
 make("UICorner",{CornerRadius=UDim.new(0,9)},prompt)
 make("UIPadding",{PaddingLeft=UDim.new(0,9),PaddingRight=UDim.new(0,9),PaddingTop=UDim.new(0,6)},prompt)
