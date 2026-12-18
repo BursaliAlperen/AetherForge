@@ -8,7 +8,7 @@ function safeEqual(a, b) {
   return diff === 0;
 }
 function oneOf(value, values) {
-  return typeof value === "string" && values.includes(value as T);
+  return typeof value === "string" && values.includes(value);
 }
 function clamp(value, min, max, fallback) {
   const n = typeof value === "number" ? value : Number(value);
