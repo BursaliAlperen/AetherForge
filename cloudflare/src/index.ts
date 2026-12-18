@@ -1,3 +1,6 @@
+import legacyWorker, { VFXJobs } from "../worker.js";
+export { VFXJobs };
+
 export interface Env {
   AI: {
     run(model: string, input: Record<string, unknown>): Promise<unknown>;
@@ -354,8 +357,9 @@ async function generate(env: Env, body: GenerateBody) {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
+    if (url.pathname.startsWith("/v1/")) return legacyWorker.fetch(request, env);
     if (request.method === "GET" && url.pathname === "/health") {
-      return json({ status: "ok", service: "aetherforge-ai", models: { High: env.AI_MODEL_HIGH || MODEL_HIGH, Ultra: env.AI_MODEL_ULTRA || MODEL_ULTRA, Extreme: env.AI_MODEL_EXTREME || MODEL_EXTREME }, aiBinding: Boolean(env.AI), time: new Date().toISOString() });
+      return json({ ok: true, status: "ok", service: "aetherforge-ai", provider: "Cloudflare Workers AI", configured: Boolean(env.AI), models: { High: env.AI_MODEL_HIGH || MODEL_HIGH, Ultra: env.AI_MODEL_ULTRA || MODEL_ULTRA, Extreme: env.AI_MODEL_EXTREME || MODEL_EXTREME }, aiBinding: Boolean(env.AI), time: new Date().toISOString() });
     }
     if (request.method === "OPTIONS") return new Response(null, { status: 204 });
     if (request.method !== "POST" || url.pathname !== "/generate-skill") {
