@@ -2,8 +2,6 @@
 -- VFX-ONLY "Anime Stylized" generator + standalone ModuleScript exporter.
 -- Pure ASCII Luau. Zero Sound/Animation dependencies. Zero fabricated IDs.
 
-local ElementConfig = require(script.Parent.ElementConfig)
-local LayerRecipes = require(script.Parent.LayerRecipes)
 local TextureLibrary = require(script.Parent.TextureLibrary)
 
 local SkillGenerator = {}
@@ -29,7 +27,7 @@ function SkillGenerator.BuildModuleCode(pack)
 	add("local TweenService = game:GetService(\"TweenService\")")
 	add("local Effect = {}")
 	add("")
-	add("Effect.Meta = { Element = \"" .. tostring(pack.element) .. "\", Style = \"Anime Stylized\", Quality = \"" .. tostring(pack.quality) .. "\" }")
+	add("Effect.Meta = { Element = \"" .. tostring(pack.element) .. "\", Category = \"" .. tostring(pack.category or "Original VFX") .. "\", Style = \"Anime Stylized\", Quality = \"" .. tostring(pack.quality) .. "\" }")
 	add("Effect.Textures = {")
 	for k, v in pairs(TextureLibrary.Verified) do
 		add("\t" .. k .. " = \"" .. v .. "\",")
@@ -129,46 +127,5 @@ function SkillGenerator.BuildModuleCode(pack)
 	return table.concat(lines, "\n")
 end
 
-function SkillGenerator.Generate(prompt, options)
-	options = options or {}
-	local text = tostring(prompt or "")
-	local elName = options.element and string.upper(options.element) or ElementConfig.DetectElement(text)
-	local elData, resolvedEl = ElementConfig.GetElement(elName)
-	local qualityName = options.quality or ElementConfig.DetectQuality(text)
-	local isImprove = options.mode == "improve"
-	if isImprove then
-		qualityName = (qualityName == "High") and "Ultra" or "Extreme"
-	end
-
-	local skills = {}
-	for _, baseSkill in ipairs(elData.Skills) do
-		local recipe = LayerRecipes.Build(baseSkill.Type, resolvedEl, "Anime Stylized", qualityName, text)
-		table.insert(skills, {
-			Slot = baseSkill.Slot,
-			Name = isImprove and (baseSkill.Name .. " +") or baseSkill.Name,
-			Type = baseSkill.Type,
-			Damage = math.floor(baseSkill.Damage * (isImprove and 1.2 or 1.0)),
-			Cooldown = baseSkill.Cooldown,
-			Element = resolvedEl,
-			Style = "Anime Stylized",
-			Quality = qualityName,
-			Recipe = recipe,
-			LayerCount = recipe.layerCount,
-		})
-	end
-
-	local pack = {
-		prompt = text,
-		element = resolvedEl,
-		style = "Anime Stylized",
-		quality = qualityName,
-		skills = skills,
-		textureCount = TextureLibrary.CountVerified(),
-		primaryColor = elData.Primary,
-		accentColor = elData.Accent,
-	}
-	pack.moduleCode = SkillGenerator.BuildModuleCode(pack)
-	return pack
-end
 
 return SkillGenerator
