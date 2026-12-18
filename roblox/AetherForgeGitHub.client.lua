@@ -18,6 +18,9 @@ local COLORS = {
 }
 local selectedType, currentSpec, currentPrompt = "Fireball", nil, ""
 local historyEntries = {}
+local selectedStyle="Anime Sprite"
+local selectedQuality="Ultra"
+local textureMode="Auto Best"
 local busy, darkTheme = false, false
 local themeObjects = {}
 local function make(class, props, parent)
@@ -53,9 +56,9 @@ local function message(text,isAI)
  return bubble
 end
 message("Hi! Describe a Roblox VFX. I will create a design, show it in the 3D viewport and prepare a complete ModuleScript.",true)
-local typeLabel=make("TextLabel",{BackgroundTransparency=1,Position=UDim2.new(0,12,1,-169),Size=UDim2.new(1,-24,0,18),Text="EFFECT TYPE",Font=Enum.Font.GothamBold,TextSize=10,TextColor3=Color3.fromRGB(105,120,145),TextXAlignment=Enum.TextXAlignment.Left},left)
+local typeLabel=make("TextLabel",{BackgroundTransparency=1,Position=UDim2.new(0,12,1,-205),Size=UDim2.new(1,-24,0,18),Text="EFFECT TYPE",Font=Enum.Font.GothamBold,TextSize=10,TextColor3=Color3.fromRGB(105,120,145),TextXAlignment=Enum.TextXAlignment.Left},left)
 local typeHolder=make("Frame",{BackgroundTransparency=1,Position=UDim2.new(0,10,1,-147),Size=UDim2.new(1,-20,0,54)},left)
-make("UIGridLayout",{CellSize=UDim2.new(1/3,-5,0,23),CellPadding=UDim2.fromOffset(5,5)},typeHolder)
+make("UIGridLayout",{CellSize=UDim2.new(1/3,-5,0,16),CellPadding=UDim2.fromOffset(5,4)},typeHolder)
 local typeButtons={}
 local function setType(t)
  selectedType=t
@@ -66,6 +69,22 @@ for i,t in ipairs(TYPES) do
  make("UICorner",{CornerRadius=UDim.new(0,7)},b); typeButtons[t]=b; b.Activated:Connect(function() setType(t) end)
 end
 setType(selectedType)
+
+local optionRow=make("Frame",{BackgroundTransparency=1,Position=UDim2.new(0,10,1,-141),Size=UDim2.new(1,-20,0,27)},left)
+make("UIListLayout",{FillDirection=Enum.FillDirection.Horizontal,Padding=UDim.new(0,5)},optionRow)
+local function optionButton(title,width)
+ local b=make("TextButton",{Size=UDim2.new(width,0,1,0),Text=title,Font=Enum.Font.GothamBold,TextSize=9,TextColor3=Color3.fromRGB(55,75,105),BackgroundColor3=Color3.fromRGB(232,239,250),BorderSizePixel=0},optionRow)
+ make("UICorner",{CornerRadius=UDim.new(0,7)},b); return b
+end
+local styles={"Anime Sprite","Stylized Anime","Cel-Shaded","Painterly","Arcane","Dark Fantasy","Minimal"}
+local qualities={"Performance","High","Ultra","Cinematic"}
+local styleIndex,qualityIndex=1,3
+local styleBtn=optionButton("STYLE: "..selectedStyle,.43)
+local qualityBtn=optionButton("QUALITY: "..selectedQuality,.35)
+local textureBtn=optionButton("TEXTURE: AUTO BEST",.20)
+styleBtn.Activated:Connect(function() styleIndex=styleIndex%#styles+1; selectedStyle=styles[styleIndex]; styleBtn.Text="STYLE: "..selectedStyle end)
+qualityBtn.Activated:Connect(function() qualityIndex=qualityIndex%#qualities+1; selectedQuality=qualities[qualityIndex]; qualityBtn.Text="QUALITY: "..selectedQuality end)
+textureBtn.Activated:Connect(function() textureMode=textureMode=="Auto Best" and "Manual" or "Auto Best"; textureBtn.Text="TEXTURE: "..string.upper(textureMode) end)
 local prompt=make("TextBox",{Position=UDim2.new(0,10,1,-87),Size=UDim2.new(1,-20,0,42),BackgroundColor3=Color3.fromRGB(247,249,252),TextColor3=Color3.fromRGB(35,48,70),PlaceholderColor3=Color3.fromRGB(135,147,165),PlaceholderText="Describe your effect...",Text="Anime flame vortex with layered fire rings",Font=Enum.Font.Gotham,TextSize=11,TextWrapped=true,ClearTextOnFocus=false,MultiLine=true,TextXAlignment=Enum.TextXAlignment.Left,BorderSizePixel=0},left)
 make("UICorner",{CornerRadius=UDim.new(0,9)},prompt)
 make("UIPadding",{PaddingLeft=UDim.new(0,9),PaddingRight=UDim.new(0,9),PaddingTop=UDim.new(0,6)},prompt)
@@ -82,6 +101,13 @@ local clear=actionButton("CLEAR",Color3.fromRGB(130,143,164),actions,.22)
 local previewTitle=make("TextLabel",{BackgroundTransparency=1,Position=UDim2.fromOffset(14,10),Size=UDim2.new(1,-28,0,24),Text="3D LIVE PREVIEW  •  EMPTY STAGE",Font=Enum.Font.GothamBold,TextSize=13,TextColor3=Color3.fromRGB(35,48,70),TextXAlignment=Enum.TextXAlignment.Left},right)
 local viewport=make("ViewportFrame",{Name="EffectViewport",Position=UDim2.fromOffset(10,42),Size=UDim2.new(1,-20,.66,0),BackgroundColor3=Color3.fromRGB(239,244,251),BorderSizePixel=0,Ambient=Color3.fromRGB(190,200,220),LightColor=Color3.new(1,1,1),LightDirection=Vector3.new(-1,-1,-1)},right)
 make("UICorner",{CornerRadius=UDim.new(0,10)},viewport)
+
+local textureCard=make("Frame",{Name="TexturePreviewCard",AnchorPoint=Vector2.new(1,0),Position=UDim2.new(1,-18,0,52),Size=UDim2.fromOffset(112,126),BackgroundColor3=Color3.fromRGB(255,255,255),BackgroundTransparency=.04,BorderSizePixel=0,ZIndex=5},viewport)
+make("UICorner",{CornerRadius=UDim.new(0,9)},textureCard)
+make("UIStroke",{Color=Color3.fromRGB(185,198,220),Thickness=1},textureCard)
+local textureImage=make("ImageLabel",{Name="SelectedTextureImage",Position=UDim2.fromOffset(6,6),Size=UDim2.new(1,-12,1,-30),BackgroundColor3=Color3.fromRGB(236,241,249),BorderSizePixel=0,ScaleType=Enum.ScaleType.Fit,Image="",ZIndex=6},textureCard)
+make("UICorner",{CornerRadius=UDim.new(0,6)},textureImage)
+local textureCaption=make("TextLabel",{BackgroundTransparency=1,Position=UDim2.new(0,4,1,-22),Size=UDim2.new(1,-8,0,17),Text="AUTO TEXTURE",Font=Enum.Font.GothamBold,TextSize=8,TextColor3=Color3.fromRGB(55,75,105),TextTruncate=Enum.TextTruncate.AtEnd,ZIndex=6},textureCard)
 local world=make("WorldModel",{},viewport)
 local camera=Instance.new("Camera"); camera.Parent=viewport; viewport.CurrentCamera=camera
 camera.CFrame=CFrame.lookAt(Vector3.new(0,8,25),Vector3.new(0,5,0))
@@ -114,6 +140,11 @@ local function curve(a,b,c)
 end
 local function render(kind,spec)
  clearWorld()
+ local textureId=""
+ for _,layer in ipairs(spec and spec.layers or {}) do if type(layer.textureId)=="string" and layer.textureId~="" then textureId=layer.textureId; break end end
+ textureImage.Image=textureId~="" and ("rbxassetid://"..textureId) or ""
+ textureCaption.Text=textureId~="" and ("ID "..textureId) or "NO TEXTURE MATCH"
+ textureCard.Visible=true
  local anchor=Instance.new("Part")
  anchor.Name="Invisible2DParticleAnchor"; anchor.Size=Vector3.new(.1,.1,.1); anchor.Transparency=1
  anchor.Anchored=true; anchor.CanCollide=false; anchor.CanTouch=false; anchor.CanQuery=false
@@ -137,7 +168,7 @@ local function render(kind,spec)
    emitter.LightEmission=math.clamp(tonumber(layer.lightEmission) or 1,0,1)
    emitter.Rotation=NumberRange.new(tonumber(layer.rotationMin) or -180,tonumber(layer.rotationMax) or 180)
    emitter.RotSpeed=NumberRange.new(tonumber(layer.rotSpeedMin) or -90,tonumber(layer.rotSpeedMax) or 90)
-   emitter.Size=curve(tonumber(layer.sizeStart) or .2,tonumber(layer.sizeMid) or 1,tonumber(layer.sizeEnd) or 0)
+   emitter.Size=curve((tonumber(layer.sizeStart) or .2)*2.5,(tonumber(layer.sizeMid) or 1)*2.5,(tonumber(layer.sizeEnd) or 0)*2.5)
    emitter.Transparency=curve(tonumber(layer.transparencyStart) or 0,tonumber(layer.transparencyMid) or .2,tonumber(layer.transparencyEnd) or 1)
    local rgb=spec.colorRGB or {255,105,35}
    local color=Color3.fromRGB(math.clamp(tonumber(rgb[1]) or 255,0,255),math.clamp(tonumber(rgb[2]) or 105,0,255),math.clamp(tonumber(rgb[3]) or 35,0,255))
@@ -226,12 +257,13 @@ local function runAI(mode)
  local query=text
  if mode=="improve" then local prior=currentSpec and type(currentSpec.visualLayers)=="table" and table.concat(currentSpec.visualLayers,", ") or "none"; query="IMPROVE this existing Roblox 2D ParticleEmitter effect substantially. Do not use 3D geometry. Add 5–8 distinct sprite layers, richer motion, timing, curves and contrast. Existing layers: "..prior..". Original concept: "..text end
  status.Text="Contacting free Cloudflare Workers AI..."
- local ok,result=pcall(function() return generateAI:InvokeServer(query,selectedType,mode) end)
+ local options={style=selectedStyle,quality=selectedQuality,textureMode=textureMode}
+ local ok,result=pcall(function() return generateAI:InvokeServer(query,selectedType,mode,options) end)
  local spec=nil
  if ok and type(result)=="table" and result.ok==true and type(result.spec)=="table" then
   spec=result.spec; selectedType=spec.effectType or selectedType; currentSpec=spec
-  status.Text="Cloudflare Workers AI • "..tostring(result.model or "connected").." • "..tostring(#(spec.layers or {})).." particle layers"
-  message("Created "..selectedType..". Layers: "..table.concat(spec.visualLayers or {},", ")..". "..tostring(spec.designNotes or ""),true)
+  status.Text="Cloudflare AI • "..selectedStyle.." • "..selectedQuality.." • "..tostring(#(spec.layers or {})).." layers"
+  message("Created "..selectedType.." • "..selectedStyle.." • "..selectedQuality..". Layers: "..table.concat(spec.visualLayers or {},", ")..". "..tostring(spec.designNotes or ""),true)
  else
   local reason=type(result)=="table" and result.error or tostring(result)
   status.Text="AI unavailable: "..tostring(reason).." (local fallback)"
@@ -257,7 +289,7 @@ emitToggle.Activated:Connect(function()
  emitToggle.Text=emitView and "EMIT VIEW: ON" or "EMIT VIEW: OFF"
 end)
 improve.Activated:Connect(function() runAI("improve") end)
-clear.Activated:Connect(function() prompt.Text=""; code.Text=""; currentSpec=nil; currentPrompt=""; clearWorld(); previewTitle.Text="2D PARTICLE PREVIEW  •  EMPTY STAGE"; status.Text="Workspace cleared"; message("Preview cleared. Previous prompts remain in chat history.",true) end)
+clear.Activated:Connect(function() prompt.Text=""; code.Text=""; currentSpec=nil; currentPrompt=""; clearWorld(); previewTitle.Text="2D PARTICLE PREVIEW  •  EMPTY STAGE"; textureImage.Image=""; textureCaption.Text="NO TEXTURE"; status.Text="Workspace cleared"; message("Preview cleared. Previous prompts remain in chat history.",true) end)
 copy.Activated:Connect(function() code:CaptureFocus(); code.CursorPosition=#code.Text+1; status.Text="Code selected in the ModuleScript box. Use Select All → Copy." end)
 saveModule.Activated:Connect(function() status.Text="Create a ModuleScript in ReplicatedStorage and paste the full code from this panel." end)
 themeBtn.Activated:Connect(function()
