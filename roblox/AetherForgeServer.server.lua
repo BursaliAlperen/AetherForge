@@ -52,11 +52,11 @@ end
 local WORKER_BASE_URL = "https://aetherforge-ai.oraa.workers.dev"
 
 local function getWorkerSecretHeader()
-	local ok, secret = pcall(function()
-		return HttpService:GetSecret("AETHERFORGE_SECRET")
+	local ok, header = pcall(function()
+		return HttpService:GetSecret("AETHERFORGE_SECRET"):AddPrefix("Bearer ")
 	end)
-	if ok and secret then
-		return secret:AddPrefix("Bearer ")
+	if ok and header then
+		return header
 	end
 	if RunService:IsStudio() then
 		local localSecret = tostring(script:GetAttribute("WorkerSecret") or "")
