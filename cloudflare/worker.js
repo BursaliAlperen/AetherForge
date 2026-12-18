@@ -2,7 +2,7 @@
 // No Gemini key and no external model API key. Configure the Workers AI binding in Wrangler.
 const TYPES=["Beam","Crater","Fireball","Shockwave","Flame Rain","Aura","Slash","Explosion","Meteor","Magic Circle"];
 const TYPE_TERMS={
- "Flame Rain":["flame rain","fire rain","rain of fire","raining fire","falling flames","flaming rain","meteor shower","fire shower","alev yağmuru","ateş yağmuru","yanan yağmur"],
+ "Flame Rain":["flame rain","fire rain","rain of fire","raining fire","falling flames","flaming rain","fire shower","alev yağmuru","ateş yağmuru","yanan yağmur"],
  "Beam":["beam","laser","ray","energy stream","light beam","lightning beam","kamehameha","ışın","enerji ışını","lazer"],
  "Aura":["aura","energy aura","flame aura","ice aura","electric aura","glow aura","halo","aura field","aura effect","aura efekti"],
  "Shockwave":["shockwave","shock wave","wave burst","expanding ring","pulse wave","sonic boom","şok dalgası","dalga patlaması"],
@@ -10,7 +10,7 @@ const TYPE_TERMS={
  "Fireball":["fireball","fire ball","flame ball","projectile","fire projectile","energy orb","orb projectile","ateş topu","alev topu"],
  "Slash":["slash","sword arc","crescent slash","blade wave","cutting wave","sword trail","kılıç darbesi","kesik izi"],
  "Explosion":["explosion","detonation","blast","burst","nuke","patlama","infilak"],
- "Meteor":["meteor","falling meteor","comet","meteor fall","meteor shower","göktaşı","meteor düşüşü"],
+ "Meteor":["meteor","falling meteor","comet","meteor fall","göktaşı","meteor düşüşü"],
  "Magic Circle":["magic circle","rune circle","magic sigil","summoning circle","spell circle","büyü çemberi","rune"],
 };
 function inferType(prompt){const p=String(prompt||"").toLowerCase();let best="Fireball",bestScore=0;for(const [type,terms] of Object.entries(TYPE_TERMS)){let score=0;for(const term of terms){if(p.includes(term))score=Math.max(score,term.length+(p.startsWith(term)?3:0));}if(score>bestScore){best=type;bestScore=score;}}return bestScore?best:"Fireball";}
