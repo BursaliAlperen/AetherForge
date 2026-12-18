@@ -38,6 +38,7 @@ local EXPORT_COOLDOWN = 1.0
 
 local cooldowns = {}
 local workerPacks = {}
+local latestGenerationIds = {}
 local respawnToken = 0
 local lastSpawnCF = CFrame.new(0, 4.09, -14)
 local diedConn = nil
@@ -95,6 +96,7 @@ local function checkWorkerHealth()
 			Url = WORKER_BASE_URL .. "/health",
 			Method = "GET",
 			Headers = { ["Accept"] = "application/json" },
+			Timeout = 8,
 		})
 	end)
 	if ok and response and response.Success then
@@ -509,8 +511,10 @@ evGenerate.OnServerEvent:Connect(function(player, payload)
 	positionDummyOpposite(player)
 
 	local requestId = math.floor(tonumber(payload.requestId) or 0)
+	latestGenerationIds[player.UserId] = requestId
 	task.spawn(function()
 		local pack, mode = callWorkerGenerate(player, payload)
+		if latestGenerationIds[player.UserId] ~= requestId then return end
 		if pack then
 			workerPacks[player.UserId] = pack
 		end
@@ -584,6 +588,7 @@ for _, p in ipairs(Players:GetPlayers()) do onPlayerAdded(p) end
 Players.PlayerRemoving:Connect(function(p)
 	cooldowns[p.UserId] = nil
 	workerPacks[p.UserId] = nil
+	latestGenerationIds[p.UserId] = nil
 	if workerBridge then workerBridge:ForgetPlayer(p) end
 end)
 
