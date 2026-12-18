@@ -259,7 +259,7 @@ function systemPrompt(element: ElementName, quality: Quality, userPrompt: string
 async function generate(env: Env, body: GenerateBody) {
   const fallback = deterministicFallback(body.element, body.quality);
   try {
-    const result = await env.AI.run(MODEL, {
+    const result = await env.AI.run(env.AI_MODEL || MODEL, {
       messages: [
         { role: "system", content: systemPrompt(body.element, body.quality, body.prompt || "Create six distinct elemental combat VFX skills.") },
         { role: "user", content: "Create the complete skill set now. Output JSON only." },
@@ -279,7 +279,7 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/health") {
-      return json({ status: "ok", service: "aetherforge-ai", model: MODEL, aiBinding: Boolean(env.AI), time: new Date().toISOString() });
+      return json({ status: "ok", service: "aetherforge-ai", model: env.AI_MODEL || MODEL, aiBinding: Boolean(env.AI), time: new Date().toISOString() });
     }
     if (request.method === "OPTIONS") return new Response(null, { status: 204 });
     if (request.method !== "POST" || url.pathname !== "/generate-skill") {
