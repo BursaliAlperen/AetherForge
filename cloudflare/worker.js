@@ -153,6 +153,17 @@ export class VFXJobs {
  constructor(state,env){this.state=state;this.env=env;}
  async fetch(request){
   const url=new URL(request.url);
+  if(request.method==="POST"&&url.pathname==="/rate"){
+   const now=Date.now(); const windowMs=60000; const maxRequests=8;
+   const current=await this.state.storage.get("rate");
+   if(!current||now-current.start>=windowMs){
+    await this.state.storage.put("rate",{start:now,count:1});
+    return json({allowed:true});
+   }
+   if(current.count>=maxRequests)return json({allowed:false},429);
+   await this.state.storage.put("rate",{start:current.start,count:current.count+1});
+   return json({allowed:true});
+  }
   if(request.method==="POST"&&url.pathname==="/start"){
    const input=await request.json();
    await this.state.storage.put("job",{status:"running",createdAt:Date.now()});
