@@ -50,30 +50,15 @@ end
 
 local WORKER_BASE_URL = "https://aetherforge-ai.oraa.workers.dev"
 
-local function getWorkerSecretHeader()
-	local ok, header = pcall(function()
-		return HttpService:GetSecret("AETHERFORGE_SECRET"):AddPrefix("Bearer ")
-	end)
-	if ok and header then
-		return header
-	end
-	return nil
-end
-
-local workerSecretHeader = getWorkerSecretHeader()
-local workerBridge = nil
-if workerSecretHeader then
-	workerBridge = CloudflareSkillBridge.new({
-		Endpoint = WORKER_BASE_URL .. "/generate-skill",
-		SecretHeader = workerSecretHeader,
-		TextureLibrary = TextureLibrary,
-		Fallback = function(_payload, reason)
-			return nil, reason
-		end,
-		Cooldown = GEN_COOLDOWN,
-		Timeout = 25,
-	})
-end
+local workerBridge = CloudflareSkillBridge.new({
+	Endpoint = WORKER_BASE_URL .. "/generate-skill",
+	TextureLibrary = TextureLibrary,
+	Fallback = function(_payload, reason)
+		return nil, reason
+	end,
+	Cooldown = GEN_COOLDOWN,
+	Timeout = 25,
+})
 
 local function checkWorkerHealth()
 	if not workerBridge then
@@ -249,6 +234,11 @@ local function callWorkerGenerate(player, payload)
 		end
 	end
 
+	local reason = string.lower(tostring(source or ""))
+	if string.find(reason, "daily free allocation", 1, true) or string.find(reason, "neurons", 1, true) then
+		workerMode = "AI QUOTA"
+		return nil, workerMode
+	end
 	workerMode = "AI OFFLINE"
 	return nil, "AI OFFLINE"
 end
