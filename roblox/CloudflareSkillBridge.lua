@@ -10,7 +10,7 @@ Bridge.__index = Bridge
 local ENDPOINT = "https://aetherforge-ai.oraa.workers.dev/generate-skill"
 local REQUEST_TIMEOUT = 25
 local PLAYER_COOLDOWN = 5
-local MAX_PROMPT_LENGTH = 1200
+local MAX_PROMPT_LENGTH = 100
 
 local ELEMENTS = {
     FIRE = true, ICE = true, LIGHTNING = true, WATER = true, WIND = true, EARTH = true, VOID = true,
@@ -276,7 +276,7 @@ function Bridge:Generate(player, payload)
     if not player or type(player.UserId) ~= "number" then
         return safeFallback(self, payload, "Invalid player")
     end
-    if type(payload) ~= "table" or not ELEMENTS[payload.element] or not QUALITIES[payload.quality] then
+    if type(payload) ~= "table" or (payload.element ~= nil and not ELEMENTS[payload.element]) or not QUALITIES[payload.quality] then
         return safeFallback(self, payload, "Invalid element or quality")
     end
 
@@ -296,7 +296,7 @@ function Bridge:Generate(player, payload)
     self.InFlight[userId] = true
 
     local body = self.HttpService:JSONEncode({
-        element = payload.element,
+        element = payload.element or "AUTO",
         quality = payload.quality,
         prompt = prompt,
     })
