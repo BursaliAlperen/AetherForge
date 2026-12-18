@@ -196,8 +196,8 @@ local function render(kind,spec)
  clearWorld()
  local textureId=""
  for _,layer in ipairs(spec and spec.layers or {}) do if type(layer.textureId)=="string" and layer.textureId~="" then textureId=layer.textureId; break end end
- textureImage.Image=textureId~="" and ("rbxassetid://"..textureId) or ""
- textureCaption.Text=textureId~="" and ("ID "..textureId) or "NO TEXTURE MATCH"
+ textureImage.Image=textureId~="" and (string.sub(textureId,1,10)=="rbxasset://" and textureId or "rbxassetid://"..textureId) or ""
+ textureCaption.Text=textureId~="" and (string.sub(textureId,1,10)=="rbxasset://" and "ROBLOX BUILT-IN" or "ID "..textureId) or "NO TEXTURE MATCH"
  textureCard.Visible=true
  local anchor=Instance.new("Part")
  anchor.Name="Invisible2DParticleAnchor"; anchor.Size=Vector3.new(.1,.1,.1); anchor.Transparency=1
