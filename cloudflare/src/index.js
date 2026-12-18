@@ -1,6 +1,78 @@
 import { VFXJobs } from "../worker.js";
 export { VFXJobs };
 
+const ELEMENTS = [
+  "FIRE","ICE","LIGHTNING","WATER","WIND","EARTH","VOID","SOLAR","LUNAR","PLASMA","SHADOW",
+  "LIGHT","CRYSTAL","MAGMA","NATURE","BLOOD","GRAVITY","TIME","SPACE","SOUND","POISON",
+  "METAL","SAND","STORM","SPIRIT","ARCANE","ASTRAL","DRAGON","PHOENIX","FROST","CURSE","COSMIC"
+];
+const QUALITIES = ["High","Ultra","Extreme"];
+const SLOTS = ["Z","X","C","V","B","M2"];
+const KINDS = ["ParticleEmitter","Beam","Trail","NeonRing","CoreFlash"];
+const TEXTURES = ["Smoke","Impact","Spark","Beam","BeamAlt","Inferno","BaseplateStud"];
+const MODEL_HIGH = "@cf/meta/llama-3.1-8b-instruct";
+const MODEL_ULTRA = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+const MODEL_EXTREME = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+const MAX_BODY_BYTES = 4096;
+const RATE_WINDOW_MS = 60_000;
+const RATE_MAX = 8;
+
+const LAYER_SCHEMA = {
+  type: "object",
+  properties: {
+    name: { type: "string", minLength: 1, maxLength: 64 },
+    kind: { type: "string", enum: KINDS },
+    textureKey: { type: "string", enum: TEXTURES },
+    lightEmission: { type: "number", minimum: 0, maximum: 1 },
+    lightInfluence: { type: "number", minimum: 0, maximum: 1 },
+    brightness: { type: "number", minimum: 0.1, maximum: 8 },
+    zOffset: { type: "number", minimum: -10, maximum: 10 },
+    emitCount: { type: "integer", minimum: 1, maximum: 100 },
+    lifetime: { type: "number", minimum: 0.05, maximum: 10 },
+    speed: { type: "number", minimum: 0, maximum: 100 },
+    sizeStart: { type: "number", minimum: 0, maximum: 50 },
+    sizeEnd: { type: "number", minimum: 0, maximum: 50 },
+    rate: { type: "number", minimum: 0, maximum: 1000 },
+  },
+  required: ["name","kind","textureKey","lightEmission","lightInfluence","brightness","zOffset","emitCount","lifetime","speed","sizeStart","sizeEnd","rate"],
+  additionalProperties: false,
+};
+const OUTPUT_SCHEMA = {
+  type: "object",
+  properties: {
+    element: { type: "string", enum: ELEMENTS },
+    style: { type: "string", enum: ["Anime Stylized"] },
+    quality: { type: "string", enum: QUALITIES },
+    skills: {
+      type: "array", minItems: 6, maxItems: 6,
+      items: {
+        type: "object",
+        properties: {
+          slot: { type: "string", enum: SLOTS },
+          name: { type: "string", minLength: 1, maxLength: 48 },
+          effectType: { type: "string", minLength: 1, maxLength: 40 },
+          damage: { type: "number", minimum: 0, maximum: 500 },
+          cooldown: { type: "number", minimum: 0.25, maximum: 120 },
+          primaryColor: { type: "string", pattern: "^#[0-9A-Fa-f]{6}$" },
+          secondaryColor: { type: "string", pattern: "^#[0-9A-Fa-f]{6}$" },
+          layers: { type: "array", minItems: 10, maxItems: 10, items: LAYER_SCHEMA },
+        },
+        required: ["slot","name","effectType","damage","cooldown","primaryColor","secondaryColor","layers"],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ["element","style","quality","skills"],
+  additionalProperties: false,
+};
+const RESPONSE_FORMAT = { type: "json_schema", schema: OUTPUT_SCHEMA };
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+  });
+}
 function safeEqual(a, b) {
   if (a.length !== b.length) return false;
   let diff = 0;
