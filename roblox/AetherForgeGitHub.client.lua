@@ -72,22 +72,7 @@ for i,t in ipairs(TYPES) do
 end
 setType(selectedType)
 
-local historyButton=make("TextButton",{AnchorPoint=Vector2.new(1,0),Position=UDim2.new(1,-12,0,10),Size=UDim2.fromOffset(76,23),Text="HISTORY",Font=Enum.Font.GothamBold,TextSize=9,TextColor3=Color3.fromRGB(65,100,170),BackgroundColor3=Color3.fromRGB(235,241,250),BorderSizePixel=0},left)
-make("UICorner",{CornerRadius=UDim.new(0,7)},historyButton)
-local historyPanel=make("ScrollingFrame",{Visible=false,Position=UDim2.fromOffset(10,40),Size=UDim2.new(1,-20,1,-190),BackgroundColor3=Color3.fromRGB(250,252,255),BorderSizePixel=0,ScrollBarThickness=4,CanvasSize=UDim2.new(),AutomaticCanvasSize=Enum.AutomaticSize.Y,ZIndex=20},left)
-make("UICorner",{CornerRadius=UDim.new(0,9)},historyPanel)
-make("UIListLayout",{Padding=UDim.new(0,5),SortOrder=Enum.SortOrder.LayoutOrder},historyPanel)
-make("UIPadding",{PaddingTop=UDim.new(0,7),PaddingBottom=UDim.new(0,7),PaddingLeft=UDim.new(0,7),PaddingRight=UDim.new(0,7)},historyPanel)
-local function refreshHistory()
- for _,v in ipairs(historyPanel:GetChildren()) do if v:IsA("TextButton") then v:Destroy() end end
- for i=#historyEntries,1,-1 do
-  local entry=historyEntries[i]
-  local b=make("TextButton",{LayoutOrder=#historyEntries-i+1,Size=UDim2.new(1,-4,0,38),BackgroundColor3=Color3.fromRGB(235,241,250),BorderSizePixel=0,Text="  "..entry.kind.." • "..entry.prompt,TextColor3=Color3.fromRGB(48,64,92),Font=Enum.Font.Gotham,TextSize=9,TextWrapped=true,TextXAlignment=Enum.TextXAlignment.Left,ZIndex=21},historyPanel)
-  make("UICorner",{CornerRadius=UDim.new(0,7)},b)
-  b.Activated:Connect(function() prompt.Text=entry.prompt; historyPanel.Visible=false; status.Text="History prompt restored. Press Generate or Improve." end)
- end
-end
-historyButton.Activated:Connect(function() refreshHistory(); historyPanel.Visible=not historyPanel.Visible end)
+
 
 local optionRow=make("Frame",{BackgroundTransparency=1,Position=UDim2.new(0,10,1,-141),Size=UDim2.new(1,-20,0,27)},left)
 make("UIListLayout",{FillDirection=Enum.FillDirection.Horizontal,Padding=UDim.new(0,5)},optionRow)
@@ -162,6 +147,22 @@ make("UICorner",{CornerRadius=UDim.new(1,0)},progressBack)
 local progressFill=make("Frame",{Size=UDim2.new(.08,0,1,0),BackgroundColor3=Color3.fromRGB(70,125,225),BorderSizePixel=0,ZIndex=42},progressBack)
 make("UICorner",{CornerRadius=UDim.new(1,0)},progressFill)
 local status=make("TextLabel",{BackgroundTransparency=1,Position=UDim2.new(0,12,1,-22),Size=UDim2.new(1,-24,0,16),Text="Connecting to server...",Font=Enum.Font.Gotham,TextSize=9,TextColor3=Color3.fromRGB(120,133,154),TextXAlignment=Enum.TextXAlignment.Left},right)
+local historyButton=make("TextButton",{AnchorPoint=Vector2.new(1,0),Position=UDim2.new(1,-12,0,10),Size=UDim2.fromOffset(76,23),Text="HISTORY",Font=Enum.Font.GothamBold,TextSize=9,TextColor3=Color3.fromRGB(65,100,170),BackgroundColor3=Color3.fromRGB(235,241,250),BorderSizePixel=0},left)
+make("UICorner",{CornerRadius=UDim.new(0,7)},historyButton)
+local historyPanel=make("ScrollingFrame",{Visible=false,Position=UDim2.fromOffset(10,40),Size=UDim2.new(1,-20,1,-190),BackgroundColor3=Color3.fromRGB(250,252,255),BorderSizePixel=0,ScrollBarThickness=4,CanvasSize=UDim2.new(),AutomaticCanvasSize=Enum.AutomaticSize.Y,ZIndex=20},left)
+make("UICorner",{CornerRadius=UDim.new(0,9)},historyPanel)
+make("UIListLayout",{Padding=UDim.new(0,5),SortOrder=Enum.SortOrder.LayoutOrder},historyPanel)
+make("UIPadding",{PaddingTop=UDim.new(0,7),PaddingBottom=UDim.new(0,7),PaddingLeft=UDim.new(0,7),PaddingRight=UDim.new(0,7)},historyPanel)
+local function refreshHistory()
+ for _,v in ipairs(historyPanel:GetChildren()) do if v:IsA("TextButton") then v:Destroy() end end
+ for i=#historyEntries,1,-1 do
+  local entry=historyEntries[i]
+  local b=make("TextButton",{LayoutOrder=#historyEntries-i+1,Size=UDim2.new(1,-4,0,38),BackgroundColor3=Color3.fromRGB(235,241,250),BorderSizePixel=0,Text="  "..entry.kind.." • "..entry.prompt,TextColor3=Color3.fromRGB(48,64,92),Font=Enum.Font.Gotham,TextSize=9,TextWrapped=true,TextXAlignment=Enum.TextXAlignment.Left,ZIndex=21},historyPanel)
+  make("UICorner",{CornerRadius=UDim.new(0,7)},b)
+  b.Activated:Connect(function() prompt.Text=entry.prompt; historyPanel.Visible=false; status.Text="History prompt restored. Press Generate or Improve." end)
+ end
+end
+historyButton.Activated:Connect(function() refreshHistory(); historyPanel.Visible=not historyPanel.Visible end)
 
 local previewEmitters={}
 local previewScale=1
