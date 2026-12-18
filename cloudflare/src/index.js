@@ -10,9 +10,11 @@ const QUALITIES = ["High","Ultra","Extreme"];
 const SLOTS = ["Z","X","C","V","B","M2"];
 const KINDS = ["ParticleEmitter","Beam","Trail","NeonRing","CoreFlash"];
 const TEXTURES = ["Smoke","Impact","Spark","Beam","BeamAlt","Inferno","BaseplateStud"];
-const MODEL_HIGH = "@cf/zai-org/glm-4.7-flash";
-const MODEL_ULTRA = "@cf/zai-org/glm-4.7-flash";
-const MODEL_EXTREME = "@cf/zai-org/glm-4.7-flash";
+const PROVIDER_BASE_URL = "https://bansos.gratis/v1";
+const PROVIDER_MODEL = "deepseek-v4.1-flash-1017";
+const MODEL_HIGH = PROVIDER_MODEL;
+const MODEL_ULTRA = PROVIDER_MODEL;
+const MODEL_EXTREME = PROVIDER_MODEL;
 const MAX_BODY_BYTES = 4096;
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX = 8;
@@ -212,7 +214,7 @@ function systemPrompt(body, singleSlot) {
     "Design any kind of original Roblox VFX from the user's brief. Do not restrict output to elemental magic, fire, or a fixed list of VFX categories. This is not a library lookup and not a template recolor task.",
     "Automatically classify the brief into a concise category such as black hole, meteor rain, portal, slash, beam, aura, explosion, shield, summon, water creature, time distortion, or another category that best fits. Return that category in the category field.",
     "The prompt is limited to 100 characters. Interpret the exact visual request; do not force an elemental theme if the prompt does not ask for one. If element is AUTO, infer visual material, motion, palette, and shapes from the category and prompt. Element is only a palette/physics hint, never a category restriction.",
-    "Return one JSON object only, matching the supplied JSON Schema. No markdown.",
+    "Return one valid JSON object only. No markdown or code fences. JSON contract: {category:string, skill:{slot:string,name:string,effectType:string,damage:number,cooldown:number,primaryColor:string,secondaryColor:string,layers:[10 layer objects]}}. Each layer object must include name,kind,textureKey,lightEmission,lightInfluence,brightness,zOffset,emitCount,lifetime,speed,sizeStart,sizeEnd,rate,offsetX,offsetY,offsetZ,width0,width1,beamLength,arcHeight,delay,drag,spreadX,spreadY,rotation. Use only the allowed values and numeric ranges described below.",
     singleSlot ? ("Generate exactly ONE skill for slot " + singleSlot + " with exactly ten original visual layers. This is one member of a six-skill set; invent a distinct silhouette and motion language.") : "Generate exactly six independently designed skills in slot order Z, X, C, V, B, M2. Each must have exactly ten original visual layers.",
     "Every skill must have a different silhouette, motion language, spatial layout, timing rhythm, and layer composition. Do not reuse the same layer sequence, counts, or effectType. Do not merely recolor another skill.",
     "Think through each skill as a designed visual event: anticipation, main shape, directional motion, secondary motion, energy contour, fragments, atmosphere, impact, residual particles, final accent. Choose and arrange those roles differently per skill; these are design considerations, not fixed layer presets.",
@@ -229,32 +231,43 @@ function systemPrompt(body, singleSlot) {
   ].join("\n");
 }
 async function generate(env, body) {
-  if (!env.AI) throw new Error("Workers AI binding is not configured");
-  // Generate six skills concurrently as six independent model calls. This keeps
-  // each structured response small enough for Roblox HttpService time limits.
-  // All quality levels use the supported fast JSON-capable 8B model; quality
-  // changes the design brief and detail budget, not the API contract.
-  const model = env.AI_MODEL_HIGH || MODEL_HIGH;
+  if (!env.BANSOS_API_KEY) throw new Error("BANSOS_API_KEY secret is not configured in Cloudflare Worker");
   const perSkillTokens = body.quality === "Extreme" ? 3000 : body.quality === "Ultra" ? 2600 : 2200;
   const generated = await Promise.all(SLOTS.map(async (slot) => {
-    const result = await env.AI.run(model, {
-      messages: [
-        { role: "system", content: systemPrompt(body, slot) },
-        { role: "user", content: "Create only slot " + slot + " now. Return {category, skill} matching the schema. Every layer must have unique geometry and timing authored for this exact visual idea." }
-      ],
-      response_format: { type: "json_schema", schema: SINGLE_SKILL_SCHEMA },
-      max_tokens: perSkillTokens,
-      temperature: 0.94,
+    const response = await fetch(PROVIDER_BASE_URL + "/chat/completions", {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + env.BANSOS_API_KEY,
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+      },
+      body: JSON.stringify({
+        model: PROVIDER_MODEL,
+        messages: [
+          { role: "system", content: systemPrompt(body, slot) },
+          { role: "user", content: "Create only slot " + slot + " now. Return {category, skill} as valid JSON. Each layer must have original geometry and timing for this exact visual idea." }
+        ],
+        response_format: { type: "json_object" },
+        max_tokens: perSkillTokens,
+        temperature: 0.94,
+        stream: false,
+      }),
+      signal: AbortSignal.timeout(110000),
     });
-    const parsed = extractObject(result);
-    if (!parsed || typeof parsed !== "object" || !parsed.skill) throw new Error("AI omitted skill " + slot);
+    const text = await response.text();
+    let data;
+    try { data = JSON.parse(text); } catch { throw new Error("Provider returned invalid JSON (HTTP " + response.status + ")"); }
+    if (!response.ok) {
+      const detail = data?.error?.message || data?.error || data?.message || ("HTTP " + response.status);
+      throw new Error("Bansos API error: " + String(detail).slice(0, 350));
+    }
+    const parsed = extractObject(data);
+    if (!parsed || typeof parsed !== "object" || !parsed.skill) throw new Error("API omitted skill " + slot);
     return parsed;
   }));
   const category = cleanText(generated[0].category, "Original VFX", 48);
   const skills = generated.map((entry, index) => {
-    if (!entry.skill || entry.skill.slot !== SLOTS[index]) {
-      throw new Error("AI returned an invalid slot for " + SLOTS[index]);
-    }
+    if (!entry.skill || entry.skill.slot !== SLOTS[index]) throw new Error("AI returned an invalid slot for " + SLOTS[index]);
     return entry.skill;
   });
   return normalizeModel({ category, skills }, body.element, body.quality, body.prompt || "");
@@ -273,9 +286,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method==="GET" && url.pathname==="/health") {
-      return json({status:"ok",service:"AetherForge Magic Lab",provider:"Cloudflare Workers AI",configured:Boolean(env.AI),models:{
-        High:env.AI_MODEL_HIGH||MODEL_HIGH,Ultra:env.AI_MODEL_ULTRA||MODEL_ULTRA,Extreme:env.AI_MODEL_EXTREME||MODEL_EXTREME
-      },supportedElements:ELEMENTS.length,aiBinding:Boolean(env.AI)});
+      return json({status:"ok",service:"AetherForge Magic Lab",provider:"Bansos OpenAI-compatible API",configured:Boolean(env.BANSOS_API_KEY),models:{High:PROVIDER_MODEL,Ultra:PROVIDER_MODEL,Extreme:PROVIDER_MODEL},supportedElements:ELEMENTS.length,apiKeyConfigured:Boolean(env.BANSOS_API_KEY)});
     }
     if (request.method==="OPTIONS") return new Response(null,{status:204,headers:{"access-control-allow-origin":"*","access-control-allow-methods":"GET, POST, OPTIONS","access-control-allow-headers":"Content-Type"}});
     if (request.method!=="POST" || url.pathname!=="/generate-skill") return json({error:"Not found"},404);
@@ -303,11 +314,11 @@ export default {
       return json(result);
     } catch (error) {
       const detail = String(error).slice(0, 500);
-      const quotaExhausted = /used up your daily free allocation|daily free allocation|neurons/i.test(detail);
+      const quotaExhausted = /used up your daily free allocation|daily free allocation|neurons|quota|rate limit|insufficient balance/i.test(detail);
       return json({
-        error: quotaExhausted ? "Workers AI daily free quota exhausted" : "Workers AI generation failed; no local fallback is enabled",
+        error: quotaExhausted ? "External AI provider quota exhausted" : "External AI generation failed; no local fallback is enabled",
         detail,
-        provider: "Cloudflare Workers AI"
+        provider: "Bansos OpenAI-compatible API"
       }, quotaExhausted ? 429 : 502);
     }
   }
