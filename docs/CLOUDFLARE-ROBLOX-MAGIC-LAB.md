@@ -11,6 +11,8 @@ From the repository root:
 ```sh
 npx wrangler@4 login
 npx wrangler@4 secret put AETHERFORGE_SECRET --config cloudflare/wrangler.toml
+# Optional only if an external AI provider adapter is added:
+# npx wrangler@4 secret put AI_API_KEY --config cloudflare/wrangler.toml
 npx wrangler@4 deploy --config cloudflare/wrangler.toml
 ```
 
@@ -63,7 +65,7 @@ The workflow .github/workflows/deploy.yml deploys when files under cloudflare/ c
 
 1. In Game Settings > Security, enable **Allow HTTP Requests**.
 2. In the Creator Dashboard for this experience, open Secrets and add a secret named AETHERFORGE_SECRET. Set its value to the exact same value configured in the Worker. Restrict its allowed domain to aetherforge-ai.oraa.workers.dev (do not use a wildcard).
-3. Add roblox/CloudflareSkillBridge.lua as a ModuleScript named CloudflareSkillBridge under ServerScriptService. The AetherForgeServer script requires this module server-side.
+3. Add roblox/CloudflareSkillBridge.lua as a ModuleScript named CloudflareSkillBridge under ServerScriptService. The synced server integration is roblox/AetherForgeServer.server.lua; merge it into the existing ServerScriptService.AetherForgeServer or use the updated Studio script already installed. Keep the existing ReplicatedStorage.AetherForge modules and remotes.
 4. The server reads the credential with HttpService:GetSecret("AETHERFORGE_SECRET"):AddPrefix("Bearer "). The secret is never stored in a LocalScript, ReplicatedStorage, or a RemoteEvent.
 5. In local Studio testing only, Roblox Secrets Store values are not available. If needed, set a temporary WorkerSecret attribute on the ServerScriptService.AetherForgeServer Script. The code reads that attribute only while RunService:IsStudio() is true. Remove the attribute before publishing; production must use Roblox Secrets Store.
 6. The existing ReplicatedStorage.AetherForge.Modules.TextureLibrary already contains the exact allowlist below. Keep Verified as the source of truth; do not add other IDs:
