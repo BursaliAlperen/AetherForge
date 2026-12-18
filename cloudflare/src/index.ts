@@ -5,7 +5,9 @@ export interface Env {
   AETHERFORGE_SECRET: string;
   // Optional BYOK slot for a future external provider. Workers AI binding does not need this.
   AI_API_KEY?: string;
-  AI_MODEL?: string;
+  AI_MODEL_HIGH?: string;
+  AI_MODEL_ULTRA?: string;
+  AI_MODEL_EXTREME?: string;
 }
 
 type ElementName = "EARTH" | "FIRE" | "ICE" | "LIGHTNING" | "VOID" | "WATER" | "WIND";
@@ -50,7 +52,9 @@ const QUALITIES: Quality[] = ["High", "Ultra", "Extreme"];
 const SLOTS: Slot[] = ["Z", "X", "C", "V", "B", "M2"];
 const KINDS: LayerKind[] = ["ParticleEmitter", "Beam", "Trail", "NeonRing", "CoreFlash"];
 const TEXTURES: TextureKey[] = ["Smoke", "Impact", "Spark", "Beam", "BeamAlt", "Inferno", "BaseplateStud"];
-const MODEL = "@cf/zai-org/glm-4.7-flash";
+const MODEL_HIGH = "@cf/meta/llama-3.1-8b-instruct";
+const MODEL_ULTRA = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+const MODEL_EXTREME = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const MAX_BODY_BYTES = 4096;
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX = 8;
@@ -67,6 +71,68 @@ const PALETTES: Record<ElementName, [string, string]> = {
   VOID: ["#542B87", "#D9B8FF"],
   WATER: ["#238DFF", "#A8F2FF"],
   WIND: ["#58DDB4", "#E1FFF5"],
+};
+
+
+const LAYER_JSON_SCHEMA = {
+  type: "object",
+  properties: {
+    name: { type: "string", minLength: 1, maxLength: 64 },
+    kind: { type: "string", enum: KINDS },
+    textureKey: { type: "string", enum: TEXTURES },
+    lightEmission: { type: "number", minimum: 0, maximum: 1 },
+    lightInfluence: { type: "number", minimum: 0, maximum: 1 },
+    brightness: { type: "number", minimum: 0.1, maximum: 8 },
+    zOffset: { type: "number", minimum: -10, maximum: 10 },
+    emitCount: { type: "integer", minimum: 1, maximum: 100 },
+    lifetime: { type: "number", minimum: 0.05, maximum: 10 },
+    speed: { type: "number", minimum: 0, maximum: 100 },
+    sizeStart: { type: "number", minimum: 0, maximum: 50 },
+    sizeEnd: { type: "number", minimum: 0, maximum: 50 },
+    rate: { type: "number", minimum: 0, maximum: 1000 },
+  },
+  required: ["name", "kind", "textureKey", "lightEmission", "lightInfluence", "brightness", "zOffset", "emitCount", "lifetime", "speed", "sizeStart", "sizeEnd", "rate"],
+  additionalProperties: false,
+};
+
+const OUTPUT_JSON_SCHEMA = {
+  type: "object",
+  properties: {
+    element: { type: "string", enum: ELEMENTS },
+    style: { type: "string", enum: ["Anime Stylized"] },
+    quality: { type: "string", enum: QUALITIES },
+    skills: {
+      type: "array",
+      minItems: 6,
+      maxItems: 6,
+      items: {
+        type: "object",
+        properties: {
+          slot: { type: "string", enum: SLOTS },
+          name: { type: "string", minLength: 1, maxLength: 48 },
+          effectType: { type: "string", minLength: 1, maxLength: 40 },
+          damage: { type: "number", minimum: 0, maximum: 500 },
+          cooldown: { type: "number", minimum: 0.25, maximum: 120 },
+          primaryColor: { type: "string", pattern: "^#[0-9A-Fa-f]{6}$" },
+          secondaryColor: { type: "string", pattern: "^#[0-9A-Fa-f]{6}$" },
+          layers: { type: "array", minItems: 10, maxItems: 10, items: LAYER_JSON_SCHEMA },
+        },
+        required: ["slot", "name", "effectType", "damage", "cooldown", "primaryColor", "secondaryColor", "layers"],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ["element", "style", "quality", "skills"],
+  additionalProperties: false,
+};
+
+const RESPONSE_FORMAT = {
+  type: "json_schema",
+  json_schema: {
+    name: "aetherforge_magic_skill_pack",
+    strict: true,
+    schema: OUTPUT_JSON_SCHEMA,
+  },
 };
 
 const SLOT_DESIGNS: Array<{ slot: Slot; name: string; type: string; damage: number; cooldown: number }> = [
@@ -267,12 +333,13 @@ function systemPrompt(element: ElementName, quality: Quality, userPrompt: string
 async function generate(env: Env, body: GenerateBody) {
   const fallback = deterministicFallback(body.element, body.quality);
   try {
-    const result = await env.AI.run(env.AI_MODEL || MODEL, {
+    const model = body.quality === "High" ? (env.AI_MODEL_HIGH || MODEL_HIGH) : body.quality === "Extreme" ? (env.AI_MODEL_EXTREME || MODEL_EXTREME) : (env.AI_MODEL_ULTRA || MODEL_ULTRA);
+    const result = await env.AI.run(model, {
       messages: [
         { role: "system", content: systemPrompt(body.element, body.quality, body.prompt || "Create six distinct elemental combat VFX skills.") },
         { role: "user", content: "Create the complete skill set now. Output JSON only." },
       ],
-      response_format: { type: "json_object" },
+      response_format: RESPONSE_FORMAT,
       max_tokens: body.quality === "Extreme" ? 7000 : body.quality === "Ultra" ? 6000 : 4500,
       temperature: 0.75,
     });
@@ -287,7 +354,7 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/health") {
-      return json({ status: "ok", service: "aetherforge-ai", model: env.AI_MODEL || MODEL, aiBinding: Boolean(env.AI), time: new Date().toISOString() });
+      return json({ status: "ok", service: "aetherforge-ai", models: { High: env.AI_MODEL_HIGH || MODEL_HIGH, Ultra: env.AI_MODEL_ULTRA || MODEL_ULTRA, Extreme: env.AI_MODEL_EXTREME || MODEL_EXTREME }, aiBinding: Boolean(env.AI), time: new Date().toISOString() });
     }
     if (request.method === "OPTIONS") return new Response(null, { status: 204 });
     if (request.method !== "POST" || url.pathname !== "/generate-skill") {
