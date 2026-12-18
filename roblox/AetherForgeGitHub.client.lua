@@ -20,6 +20,7 @@ local COLORS = {
 }
 local selectedType, currentSpec, currentPrompt = "Fireball", nil, ""
 local historyEntries = {}
+local conversationHistory = {}
 local selectedStyle="Anime Sprite"
 local selectedQuality="Ultra"
 local textureMode="Auto Best"
@@ -363,19 +364,19 @@ local function runAI(mode)
  table.insert(historyEntries,{prompt=text,kind=selectedType,mode=mode,at=os.date("%H:%M:%S")}); while #historyEntries>40 do table.remove(historyEntries,1) end; refreshHistory()
  local query=text
  if mode=="improve" then query="Improve this effect while preserving its concept. Original prompt: "..text end
- status.Text="Contacting free Cloudflare Workers AI..."
- local options={style=selectedStyle,quality=selectedQuality,textureMode=textureMode,modelPreference=modelPreference,previousSpec=mode=="improve" and currentSpec or nil}
+ status.Text="AETHERFORGE AGENT • PLANNING LAYERS AND TEXTURES..."
+ local options={style=selectedStyle,quality=selectedQuality,textureMode=textureMode,modelPreference=modelPreference,previousSpec=mode=="improve" and currentSpec or nil,conversation=conversationHistory}
  local ok,result=pcall(function() return generateAI:InvokeServer(query,selectedType,mode,options) end)
  local spec=nil
  if ok and type(result)=="table" and result.ok==true and type(result.spec)=="table" then
   spec=result.spec; selectedType=spec.effectType or selectedType; currentSpec=spec
-  status.Text="Cloudflare AI • "..selectedStyle.." • "..selectedQuality.." • "..tostring(#(spec.layers or {})).." layers"
+  status.Text="AETHERFORGE AGENT • "..selectedStyle.." • "..selectedQuality.." • "..tostring(#(spec.layers or {})).." LAYERS"
   message("Created "..selectedType.." • "..selectedStyle.." • "..selectedQuality..". Layers: "..table.concat(spec.visualLayers or {},", ")..". "..tostring(spec.designNotes or ""),true)
  else
   local reason=type(result)=="table" and result.error or tostring(result)
-  status.Text="AI GATEWAY ERROR: "..tostring(reason).." • LOCAL PREVIEW"
+  status.Text="WORKERS AI ERROR: "..tostring(reason).." • LOCAL PREVIEW"
   spec={effectType=selectedType,colorRGB={255,105,35},scale=1,particleCount=32,visualLayers={"Core","Glow","Embers"},designNotes="Local fallback; AI not connected",layers={{name="Core Glow",emitCount=60,rate=0,lifetimeMin=.3,lifetimeMax=.7,speedMin=1,speedMax=4,spreadX=45,spreadY=45,lightEmission=1,sizeStart=.2,sizeMid=2,sizeEnd=0,transparencyStart=0,transparencyMid=.2,transparencyEnd=1},{name="Spark Streaks",emitCount=45,rate=0,lifetimeMin=.2,lifetimeMax=.5,speedMin=8,speedMax=18,spreadX=80,spreadY=80,lightEmission=1,sizeStart=.12,sizeMid=.3,sizeEnd=0,transparencyStart=0,transparencyMid=.2,transparencyEnd=1},{name="Soft Smoke",emitCount=30,rate=0,lifetimeMin=.5,lifetimeMax=1.2,speedMin=1,speedMax=3,spreadX=100,spreadY=100,lightEmission=.2,sizeStart=.4,sizeMid=1.8,sizeEnd=2.5,transparencyStart=.4,transparencyMid=.6,transparencyEnd=1}}}
-  currentSpec=spec; message("AI gateway is not connected yet. Showing local preview instead. "..tostring(reason),true)
+  currentSpec=spec; message("Cloudflare Workers AI did not return a valid effect. Local preview is shown. Details: "..tostring(reason),true)
  end
  currentPrompt=text
  render(selectedType,spec)
