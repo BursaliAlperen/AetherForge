@@ -23,6 +23,7 @@ local historyEntries = {}
 local selectedStyle="Anime Sprite"
 local selectedQuality="Ultra"
 local textureMode="Auto Best"
+local modelPreference="@cf/zai-org/glm-4.7-flash"
 local busy, darkTheme = false, false
 local themeObjects = {}
 local function make(class, props, parent)
@@ -83,9 +84,10 @@ end
 local styles={"Anime Sprite","Stylized Anime","Cel-Shaded","Painterly","Arcane","Dark Fantasy","Minimal"}
 local qualities={"Performance","High","Ultra","Cinematic"}
 local styleIndex,qualityIndex=1,3
-local styleBtn=optionButton("STYLE: "..selectedStyle,.43)
-local qualityBtn=optionButton("QUALITY: "..selectedQuality,.35)
-local textureBtn=optionButton("TEXTURE: AUTO BEST",.20)
+local styleBtn=optionButton("STYLE: "..selectedStyle,.34)
+local qualityBtn=optionButton("QUALITY: "..selectedQuality,.25)
+local textureBtn=optionButton("TEXTURE: AUTO",.20)
+local modelBtn=optionButton("AI: GLM FLASH",.20)
 styleBtn.Activated:Connect(function() styleIndex=styleIndex%#styles+1; selectedStyle=styles[styleIndex]; styleBtn.Text="STYLE: "..selectedStyle end)
 qualityBtn.Activated:Connect(function() qualityIndex=qualityIndex%#qualities+1; selectedQuality=qualities[qualityIndex]; qualityBtn.Text="QUALITY: "..selectedQuality end)
 local textureModes={"Auto Best","Flame","Smoke","Beam","Impact","Aura","Slash","Rune","Flipbook"}
@@ -94,6 +96,10 @@ textureBtn.Activated:Connect(function()
  textureIndex=textureIndex%#textureModes+1
  textureMode=textureModes[textureIndex]
  textureBtn.Text="TEXTURE: "..string.upper(textureMode)
+end)
+modelBtn.Activated:Connect(function()
+ modelPreference=modelPreference=="@cf/zai-org/glm-4.7-flash" and "@cf/google/gemma-4-26b-a4b-it" or "@cf/zai-org/glm-4.7-flash"
+ modelBtn.Text=modelPreference=="@cf/zai-org/glm-4.7-flash" and "AI: GLM FLASH" or "AI: GEMMA 4"
 end)
 local prompt=make("TextBox",{Position=UDim2.new(0,10,1,-87),Size=UDim2.new(1,-20,0,42),BackgroundColor3=Color3.fromRGB(247,249,252),TextColor3=Color3.fromRGB(35,48,70),PlaceholderColor3=Color3.fromRGB(135,147,165),PlaceholderText="Describe your effect...",Text="Anime flame vortex with layered fire rings",Font=Enum.Font.Gotham,TextSize=11,TextWrapped=true,ClearTextOnFocus=false,MultiLine=true,TextXAlignment=Enum.TextXAlignment.Left,BorderSizePixel=0},left)
 make("UICorner",{CornerRadius=UDim.new(0,9)},prompt)
@@ -327,7 +333,7 @@ local function runAI(mode)
  local query=text
  if mode=="improve" then query="Improve this effect while preserving its concept. Original prompt: "..text end
  status.Text="Contacting free Cloudflare Workers AI..."
- local options={style=selectedStyle,quality=selectedQuality,textureMode=textureMode,previousSpec=mode=="improve" and currentSpec or nil}
+ local options={style=selectedStyle,quality=selectedQuality,textureMode=textureMode,modelPreference=modelPreference,previousSpec=mode=="improve" and currentSpec or nil}
  local ok,result=pcall(function() return generateAI:InvokeServer(query,selectedType,mode,options) end)
  local spec=nil
  if ok and type(result)=="table" and result.ok==true and type(result.spec)=="table" then
