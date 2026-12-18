@@ -135,12 +135,16 @@ ElementConfig.Elements = {
 		{ "Quasar Shot", "Nebula Slash", "Orbit Field", "Galaxy Dome", "Pulsar Pillar", "Cosmic Ruin" }),
 }
 
+ElementConfig.Elements.AUTO = makeEl("AUTO", Color3.fromRGB(154, 168, 255), Color3.fromRGB(58, 72, 132), Color3.fromRGB(238, 242, 255),
+	{ "any", "original", "custom", "effect", "vfx" },
+	{ "Original Form", "Vector Shift", "Rift Field", "Aegis Halo", "Construct Rise", "Final Convergence" })
+
 function ElementConfig.GetElement(name)
-	local key = string.upper(tostring(name or "FIRE"))
+	local key = string.upper(tostring(name or "AUTO"))
 	if ElementConfig.Elements[key] then
 		return ElementConfig.Elements[key], key
 	end
-	return ElementConfig.Elements.FIRE, "FIRE"
+	return ElementConfig.Elements.AUTO, "AUTO"
 end
 
 function ElementConfig.CountElements()
@@ -157,7 +161,7 @@ function ElementConfig.DetectElement(prompt)
 			end
 		end
 	end
-	return "FIRE"
+	return "AUTO"
 end
 
 function ElementConfig.DetectStyle(_prompt)
