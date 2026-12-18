@@ -13,7 +13,7 @@ Then open **File > Experience Settings > Security** and enable **Allow HTTP Requ
 - Structure selector: Beam, Crater, Fireball, Shockwave, Flame Rain, Aura.
 - Generate button creates a local preview in front of the player's character and opens a generated ModuleScript source panel.
 - The source panel produces one self-contained visual-effect ModuleScript for the selected structure. Select the TextBox contents and copy them into a new ModuleScript in Studio.
-- The exported module exposes `Play(parent, origin, direction, config)` with `Color`, `Scale`, `Lifetime`, and optional `TextureId` settings.
+- The exported module exposes `Play(parent, origin, direction, config)` with `Color`, `Scale`, `Lifetime`, optional `TextureId`, and `Flipbook = true` for a 4×4 one-shot particle flipbook. For example: `Effect.Play(workspace, Vector3.new(0, 5, 0), Vector3.new(0, 0, -1), {Scale = 1.5, TextureId = "rbxassetid://YOUR_ID", Flipbook = true})`.
 - Prompt keywords can override the selected structure (for example, "make a crater" selects Crater).
 - Each preview has different geometry: an Attachment-based Beam, raised rock crater rim, moving fireball with Trail, expanding cylinder shockwave rings, falling flame meteors, or expanding aura.
 
