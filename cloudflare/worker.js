@@ -2,9 +2,11 @@
 // No Gemini key and no external model API key. Configure the Workers AI binding in Wrangler.
 const TYPES=["Beam","Crater","Fireball","Shockwave","Flame Rain","Aura","Slash","Explosion","Meteor","Magic Circle"];
 const MODEL="@cf/meta/llama-3.1-8b-instruct";
+// Owner-supplied candidate Roblox texture IDs. These are NOT independently verified.
+const TEXTURES=["125642517214853","115360200531267","7484042555","8388159816","7511840121","7435090396","104640407878363","7483882144","7382246703","10418703650","9922947813","7382243964"];
 const SYSTEM=`You are AetherForge, a senior anime VFX technical artist specializing ONLY in Roblox 2D ParticleEmitter and flipbook effects.
 Return JSON only. Never design visible 3D meshes, Parts, spheres, rocks, rings, beams, trails, or geometry. The only visible effect elements are 2D ParticleEmitter sprites attached to invisible Anchors/Attachments.
-Create a premium, layered effect, not a simple burst. Use 5 to 8 distinct emitter layers with different roles, timing, motion, size curves, transparency curves, spread, speed, drag, rotation, and emission behavior. Avoid repeating identical layers. Think anime VFX: sharp bright core sprites, soft glow sprites, streaks, sparks, smoke wisps, embers, rune/sigil sprites only if a texture exists. Do not invent texture asset IDs; textureId must be empty unless user supplied a verified ID.
+Create a premium, layered effect, not a simple burst. Use 5 to 8 distinct emitter layers with different roles, timing, motion, size curves, transparency curves, spread, speed, drag, rotation, and emission behavior. Avoid repeating identical layers. Think anime VFX: sharp bright core sprites, soft glow sprites, streaks, sparks, smoke wisps, embers, rune/sigil sprites only if a texture exists. Never invent texture asset IDs. Choose only from this owner-supplied candidate list when a matching sprite makes sense: ["125642517214853","115360200531267","7484042555","8388159816","7511840121","7435090396","104640407878363","7483882144","7382246703","10418703650","9922947813","7382243964"]. These IDs are unverified candidates; otherwise set textureId to empty.
 For each layer provide: name, role, textureId, rate, emitCount, lifetimeMin, lifetimeMax, speedMin, speedMax, spreadX, spreadY, drag, lightEmission, rotationMin, rotationMax, rotSpeedMin, rotSpeedMax, sizeStart, sizeMid, sizeEnd, transparencyStart, transparencyMid, transparencyEnd, offsetX, offsetY, offsetZ, enabled.
 Use only numeric values in bounded ranges. 2D sprites only. No 3D geometry. effectType must be one of allowed values. Color is RGB integers. Include cameraZoom, duration, particleCount, visualLayers (array of strings), designNotes, and layers array.
 Make each layer genuinely distinct. Flame Rain means multiple falling sprite streaks; Aura means continuous orbiting/vertical sprite emissions; Beam means a dense directional line of sprites, not a Beam instance; Crater means a ground-level dust/debris sprite burst, not rocks or crater geometry; Shockwave means flat expanding ring-shaped sprite textures if available, otherwise radial streak/spark sprites, never cylinders.`;
@@ -14,7 +16,7 @@ function normalize(s,selectedType){
  const layers=Array.isArray(s.layers)?s.layers.slice(0,8):[];
  const clean=layers.map((l,i)=>({
   name:String(l.name||("Layer "+(i+1))).slice(0,40),role:String(l.role||"sprite layer").slice(0,80),
-  textureId:"",rate:clamp(l.rate,0,80,0),emitCount:clamp(l.emitCount,0,160,30),
+  textureId:TEXTURES.includes(String(l.textureId||""))?String(l.textureId):"",rate:clamp(l.rate,0,80,0),emitCount:clamp(l.emitCount,0,160,30),
   lifetimeMin:clamp(l.lifetimeMin,.1,5,.35),lifetimeMax:clamp(l.lifetimeMax,.1,6,.9),
   speedMin:clamp(l.speedMin,0,100,2),speedMax:clamp(l.speedMax,0,120,8),
   spreadX:clamp(l.spreadX,0,180,35),spreadY:clamp(l.spreadY,0,180,35),
