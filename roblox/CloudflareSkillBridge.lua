@@ -256,14 +256,12 @@ end
 
 function Bridge.new(config)
     assert(type(config) == "table", "Bridge.new requires a config table")
-    assert(config.SecretHeader ~= nil or (type(config.Secret) == "string" and #config.Secret >= 24), "Set a Worker SecretHeader from Roblox Secrets Store")
     assert(type(config.TextureLibrary) == "table", "Pass the existing TextureLibrary module")
     assert(type(config.TextureLibrary.Verified) == "table", "TextureLibrary.Verified must be a table")
 
     local self = setmetatable({}, Bridge)
     self.HttpService = config.HttpService or HttpService
     self.Endpoint = config.Endpoint or ENDPOINT
-    self.SecretHeader = config.SecretHeader or ("Bearer " .. config.Secret)
     self.TextureLibrary = config.TextureLibrary
     self.Fallback = config.Fallback
     self.Cooldown = config.Cooldown or PLAYER_COOLDOWN
@@ -307,7 +305,6 @@ function Bridge:Generate(player, payload)
         Method = "POST",
         Headers = {
             ["Content-Type"] = "application/json",
-            ["Authorization"] = self.SecretHeader,
         },
         Body = body,
     }, self.Timeout)
@@ -319,7 +316,15 @@ function Bridge:Generate(player, payload)
     end
     if type(response) ~= "table" or response.Success ~= true or response.StatusCode ~= 200 then
         local status = type(response) == "table" and tostring(response.StatusCode) or "unknown"
-        return safeFallback(self, payload, "Worker HTTP error: " .. status)
+        local reason = "Worker HTTP error: " .. status
+        if type(response) == "table" and type(response.Body) == "string" then
+            local bodyOk, bodyData = pcall(function() return self.HttpService:JSONDecode(response.Body) end)
+            if bodyOk and type(bodyData) == "table" then
+                if type(bodyData.error) == "string" then reason = bodyData.error end
+                if type(bodyData.detail) == "string" then reason = reason .. ": " .. bodyData.detail end
+            end
+        end
+        return safeFallback(self, payload, reason)
     end
 
     local decodedOk, decoded = pcall(function()
