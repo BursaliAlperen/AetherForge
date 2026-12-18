@@ -93,7 +93,7 @@ const OUTPUT_SCHEMA = {
   required: ["element","style","quality","skills"],
   additionalProperties: false,
 };
-const RESPONSE_FORMAT = { type: "json_schema", schema: OUTPUT_SCHEMA };
+const RESPONSE_FORMAT = { type: "json_schema", json_schema: OUTPUT_SCHEMA };
 
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
