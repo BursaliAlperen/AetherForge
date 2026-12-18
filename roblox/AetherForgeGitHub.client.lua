@@ -292,10 +292,21 @@ function Effect.Play(parent,origin,direction,config)
  local scale=math.clamp(tonumber(config.Scale) or DEFAULT_SCALE,.2,5)
  local color=config.Color or DEFAULT_COLOR
  local folder=Instance.new("Folder"); folder.Name="AetherForge2D_ __TYPE__"; folder.Parent=parent
-  local controller={Folder=folder,Emitters={},Stopped=false}
-  function controller:Stop() self.Stopped=true; for _,em in ipairs(self.Emitters) do em.Enabled=false end end
-  function controller:Resume() self.Stopped=false; for _,em in ipairs(self.Emitters) do em.Enabled=true end end
-  function controller:Destroy() self.Stopped=true; if self.Folder then self.Folder:Destroy() end end
+  local controller={Folder=folder,Emitters={},Stopped=false,Loop=config.Loop~=false}
+  function controller:Stop()
+   self.Stopped=true
+   for _,em in ipairs(self.Emitters) do em.Enabled=false end
+  end
+  function controller:Resume()
+   if not self.Folder or not self.Folder.Parent then return end
+   self.Stopped=false
+   if self.Loop then for _,em in ipairs(self.Emitters) do em.Enabled=true end end
+  end
+  function controller:Destroy()
+   self.Stopped=true
+   for _,em in ipairs(self.Emitters) do em.Enabled=false end
+   if self.Folder then self.Folder:Destroy() end
+  end
  local anchor=Instance.new("Part"); anchor.Name="InvisibleParticleAnchor"; anchor.Size=Vector3.new(.05,.05,.05); anchor.Transparency=1
  anchor.Anchored=true; anchor.CanCollide=false; anchor.CanTouch=false; anchor.CanQuery=false; anchor.CastShadow=false
  anchor.CFrame=CFrame.lookAt(origin,origin+direction); anchor.Parent=folder
@@ -328,14 +339,16 @@ function Effect.Play(parent,origin,direction,config)
   emitter.Transparency=seq(layer.transStart,layer.transMid,layer.transEnd)
   emitter.Color=ColorSequence.new(color,Color3.new(1,.78,.4))
   emitter.Parent=attachment
-  if config.Loop==false then emitter:Emit(math.clamp(math.floor(layer.emitCount*(tonumber(config.ParticleMultiplier) or 1)),0,250)) end
+  table.insert(controller.Emitters,emitter)
+  if config.Loop==false then
+   emitter.Rate=0
+   emitter.Enabled=false
+   emitter:Emit(math.clamp(math.floor(layer.emitCount*(tonumber(config.ParticleMultiplier) or 1)),0,250))
+  end
  end
  local duration=math.clamp(tonumber(config.Duration) or 6,1,30)
- if config.Loop~=false then
-  task.delay(duration,function() if folder.Parent then for _,d in ipairs(folder:GetDescendants()) do if d:IsA("ParticleEmitter") then d.Enabled=false end end end end)
- end
- Debris:AddItem(folder,duration+6)
- return folder
+ if config.Loop==false then Debris:AddItem(folder,duration+2) end
+ return controller
 end
 return Effect
 ]=]
