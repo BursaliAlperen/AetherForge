@@ -246,8 +246,9 @@ function deterministicFallback(element: ElementName, quality: Quality) {
 function extractModelObject(result: unknown): unknown {
   if (result && typeof result === "object") {
     const record = result as Record<string, unknown>;
+    if (record.response && typeof record.response === "object") return record.response;
     if (record.response && typeof record.response === "string") {
-      const content = record.response.replace(/^\\s*```(?:json)?\\s*/i, "").replace(/\\s*```\\s*$/, "");
+      const content = record.response.replace(/^\s*```(?:json)?\s*/i, "").replace(/\s*```\s*$/, "");
       return JSON.parse(content);
     }
     const choices = record.choices;
