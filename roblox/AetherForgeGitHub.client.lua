@@ -106,103 +106,117 @@ local function ring(name,radius,color,y,thickness)
  local p=p3(name,Vector3.new(radius*2,thickness,radius*2),CFrame.new(0,y,0),color,Enum.PartType.Cylinder)
  p.CFrame=p.CFrame*CFrame.Angles(0,0,math.rad(90)); return p
 end
+local previewEmitters={}
+local previewScale=1
+local emitView=false
+local function clearWorld()
+ for _,v in ipairs(world:GetChildren()) do v:Destroy() end
+ table.clear(previewEmitters)
+end
+local function curve(a,b,c)
+ return NumberSequence.new({NumberSequenceKeypoint.new(0,a),NumberSequenceKeypoint.new(.5,b),NumberSequenceKeypoint.new(1,c)})
+end
 local function render(kind,spec)
  clearWorld()
- local rgb=spec and spec.colorRGB or {255,105,35}
- local color=Color3.fromRGB(math.clamp(tonumber(rgb[1]) or 255,0,255),math.clamp(tonumber(rgb[2]) or 105,0,255),math.clamp(tonumber(rgb[3]) or 35,0,255))
- local scale=math.clamp(tonumber(spec and spec.scale) or 1,.25,4)
- p3("PreviewFloor",Vector3.new(28,.3,28),CFrame.new(0,-.35,0),Color3.fromRGB(218,225,237),Enum.PartType.Block,Enum.Material.SmoothPlastic)
- if kind=="Beam" then
-  local a=Instance.new("Attachment"); local b=Instance.new("Attachment")
-  local leftPart=p3("BeamStart",Vector3.new(.2,.2,.2),CFrame.new(-8,5,0),color)
-  local rightPart=p3("BeamEnd",Vector3.new(.2,.2,.2),CFrame.new(8,5,0),color)
-  a.Parent=leftPart; b.Parent=rightPart
-  local beam=Instance.new("Beam"); beam.Attachment0=a; beam.Attachment1=b; beam.Width0=2.2*scale; beam.Width1=.5*scale; beam.FaceCamera=true; beam.LightEmission=1; beam.Color=ColorSequence.new(color,Color3.new(1,1,1)); beam.Parent=world
- elseif kind=="Crater" then
-  for i=1,20 do local ang=i*math.pi*2/20; local r=5*scale; local rock=p3("CraterRimRock",Vector3.new(1.6,2.3,1.5),CFrame.new(math.cos(ang)*r,1,math.sin(ang)*r)*CFrame.Angles(0,ang,math.rad(18)),Color3.fromRGB(83,78,75),Enum.PartType.Block,Enum.Material.Slate) end
-  ring("CraterEnergyRing",5.8*scale,color,.2,.25)
- elseif kind=="Fireball" then
-  local core=p3("FireballCore",Vector3.new(4,4,4)*scale,CFrame.new(0,5,0),color,Enum.PartType.Ball)
-  local light=Instance.new("PointLight"); light.Color=color; light.Brightness=3; light.Range=18; light.Parent=core
-  for i=1,9 do local ember=p3("OrbitingEmber",Vector3.new(.45,.45,.45),CFrame.new(math.cos(i*math.pi*2/9)*4*scale,5+math.sin(i*math.pi*2/9)*2,0),Color3.fromRGB(255,210,110),Enum.PartType.Ball) end
- elseif kind=="Shockwave" then
-  for i=1,4 do ring("ShockwaveRing",2+i*1.45*scale,color,.35+i*.12,.18) end
- elseif kind=="Flame Rain" then
-  for i=1,12 do local x=math.cos(i*2.4)*7; local z=math.sin(i*2.4)*6; local meteor=p3("FallingFlame",Vector3.new(.7,2.6,.7)*scale,CFrame.new(x,3+(i%4)*2,z)*CFrame.Angles(0,0,math.rad(18)),color,Enum.PartType.Ball) end
- elseif kind=="Aura" then
-  local core=p3("AuraCore",Vector3.new(2.8,2.8,2.8)*scale,CFrame.new(0,4,0),color,Enum.PartType.Ball)
-  for i=1,3 do ring("AuraOrbit",2.5+i*.8*scale,color,3+i*.65,.12) end
+ local anchor=Instance.new("Part")
+ anchor.Name="Invisible2DParticleAnchor"; anchor.Size=Vector3.new(.1,.1,.1); anchor.Transparency=1
+ anchor.Anchored=true; anchor.CanCollide=false; anchor.CanTouch=false; anchor.CanQuery=false
+ anchor.CFrame=CFrame.new(0,0,0); anchor.Parent=world
+ local layers=spec and spec.layers or {}
+ for index,layer in ipairs(layers) do
+  if layer.enabled~=false then
+   local attachment=Instance.new("Attachment")
+   attachment.Name="Layer_"..tostring(index).."_"..tostring(layer.name or "Particle")
+   attachment.Position=Vector3.new(tonumber(layer.offsetX) or 0,tonumber(layer.offsetY) or 0,tonumber(layer.offsetZ) or 0)
+   attachment.Parent=anchor
+   local emitter=Instance.new("ParticleEmitter")
+   emitter.Name=tostring(layer.name or ("ParticleLayer"..index))
+   if type(layer.textureId)=="string" and layer.textureId~="" then emitter.Texture=layer.textureId end
+   emitter.Enabled=emitView
+   emitter.Rate=emitView and math.clamp(tonumber(layer.rate) or 0,0,80) or 0
+   emitter.Lifetime=NumberRange.new(math.max(.1,tonumber(layer.lifetimeMin) or .3),math.max(.1,tonumber(layer.lifetimeMax) or .8))
+   emitter.Speed=NumberRange.new(math.max(0,tonumber(layer.speedMin) or 1),math.max(0,tonumber(layer.speedMax) or 6))
+   emitter.SpreadAngle=Vector2.new(math.clamp(tonumber(layer.spreadX) or 45,0,180),math.clamp(tonumber(layer.spreadY) or 45,0,180))
+   emitter.Drag=math.clamp(tonumber(layer.drag) or 1,0,30)
+   emitter.LightEmission=math.clamp(tonumber(layer.lightEmission) or 1,0,1)
+   emitter.Rotation=NumberRange.new(tonumber(layer.rotationMin) or -180,tonumber(layer.rotationMax) or 180)
+   emitter.RotSpeed=NumberRange.new(tonumber(layer.rotSpeedMin) or -90,tonumber(layer.rotSpeedMax) or 90)
+   emitter.Size=curve(tonumber(layer.sizeStart) or .2,tonumber(layer.sizeMid) or 1,tonumber(layer.sizeEnd) or 0)
+   emitter.Transparency=curve(tonumber(layer.transparencyStart) or 0,tonumber(layer.transparencyMid) or .2,tonumber(layer.transparencyEnd) or 1)
+   local rgb=spec.colorRGB or {255,105,35}
+   local color=Color3.fromRGB(math.clamp(tonumber(rgb[1]) or 255,0,255),math.clamp(tonumber(rgb[2]) or 105,0,255),math.clamp(tonumber(rgb[3]) or 35,0,255))
+   emitter.Color=ColorSequence.new(color,Color3.new(1,.78,.4))
+   emitter.ZOffset=math.clamp(tonumber(layer.offsetZ) or 0,-10,10)
+   emitter.Parent=attachment
+   table.insert(previewEmitters,{emitter=emitter,count=math.clamp(math.floor(tonumber(layer.emitCount) or 25),0,160),rate=math.clamp(tonumber(layer.rate) or 0,0,80)})
+   if not emitView then emitter:Emit(math.clamp(math.floor(tonumber(layer.emitCount) or 25),0,160)) end
+  end
  end
- camera.CFrame=CFrame.lookAt(Vector3.new(0,9,25+scale*2),Vector3.new(0,4,0))
- previewTitle.Text="3D LIVE PREVIEW  •  "..string.upper(kind)
+ local rgb=spec and spec.colorRGB or {255,105,35}
+ viewport.BackgroundColor3=Color3.fromRGB(248,250,253)
+ camera.CFrame=CFrame.lookAt(Vector3.new(0,0,math.max(8,tonumber(spec and spec.cameraZoom) or 24)),Vector3.new(0,0,0))
+ previewTitle.Text="2D PARTICLE PREVIEW  •  "..string.upper(kind)
+ previewHint.Text=tostring(#layers).." layered ParticleEmitters • invisible anchor • no meshes or 3D geometry"
 end
 
 local function moduleSource(kind,spec,promptText)
+ local layers=spec and spec.layers or {}
+ local rows={}
+ for _,l in ipairs(layers) do
+  if l.enabled~=false then
+   local function n(k,d) return tostring(tonumber(l[k]) or d) end
+   rows[#rows+1]="{name="..string.format("%q",tostring(l.name or "ParticleLayer"))..",textureId="..string.format("%q",tostring(l.textureId or ""))..",rate="..n("rate",0)..",emitCount="..n("emitCount",30)..",lifeMin="..n("lifetimeMin",.3)..",lifeMax="..n("lifetimeMax",.8)..",speedMin="..n("speedMin",1)..",speedMax="..n("speedMax",7)..",spreadX="..n("spreadX",45)..",spreadY="..n("spreadY",45)..",drag="..n("drag",1)..",light="..n("lightEmission",1)..",rotMin="..n("rotationMin",-180)..",rotMax="..n("rotationMax",180)..",rotSpeedMin="..n("rotSpeedMin",-90)..",rotSpeedMax="..n("rotSpeedMax",90)..",sizeStart="..n("sizeStart",.2)..",sizeMid="..n("sizeMid",1)..",sizeEnd="..n("sizeEnd",0)..",transStart="..n("transparencyStart",0)..",transMid="..n("transparencyMid",.2)..",transEnd="..n("transparencyEnd",1)..",offset=Vector3.new("..n("offsetX",0)..","..n("offsetY",0)..","..n("offsetZ",0)..")}"
+  end
+ end
  local rgb=spec and spec.colorRGB or {255,105,35}
- local scale=math.clamp(tonumber(spec and spec.scale) or 1,.25,4)
- local count=math.clamp(math.floor(tonumber(spec and spec.particleCount) or 32),8,80)
- local safePrompt=string.gsub(string.sub(promptText or "",1,120),"[%c]"," ")
- local template=[=[-- AETHERFORGE GENERATED MODULESCRIPT
+ local promptSafe=string.gsub(string.sub(promptText or "",1,160),"[%c]"," ")
+ local source=[=[-- AETHERFORGE • GENERATED 2D PARTICLE MODULE
 -- Effect: __TYPE__
 -- Prompt: __PROMPT__
--- AI design layers: __LAYERS__
--- Usage:
--- local Effect = require(path.To.ThisModule)
--- local folder = Effect.Play(workspace, Vector3.new(0, 5, 0), Vector3.new(0, 0, -1), {})
-local TweenService = game:GetService("TweenService")
-local Debris = game:GetService("Debris")
-local Effect = {}
-local DEFAULT_COLOR = Color3.fromRGB(__R__, __G__, __B__)
-local DEFAULT_SCALE = __SCALE__
-local DEFAULT_COUNT = __COUNT__
-local function makePart(parent, name, size, cf, color, shape, material)
- local p = Instance.new("Part")
- p.Name=name; p.Anchored=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false
- p.CastShadow=false; p.Size=size; p.CFrame=cf; p.Color=color
- p.Shape=shape or Enum.PartType.Block; p.Material=material or Enum.Material.Neon
- p.Parent=parent; return p
-end
-local function addParticles(parent, origin, color, count, textureId)
- local anchor=makePart(parent,"ParticleAnchor",Vector3.new(.2,.2,.2),CFrame.new(origin),color)
- anchor.Transparency=1
- local att=Instance.new("Attachment"); att.Parent=anchor
- local emitter=Instance.new("ParticleEmitter")
- if textureId and textureId~="" then emitter.Texture=textureId end
- emitter.Rate=0; emitter.Lifetime=NumberRange.new(.5,1.1); emitter.Speed=NumberRange.new(7,16)
- emitter.SpreadAngle=Vector2.new(180,180); emitter.Drag=3; emitter.LightEmission=1
- emitter.Color=ColorSequence.new(color,Color3.new(1,.75,.35))
- emitter.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.7),NumberSequenceKeypoint.new(1,0)})
- emitter.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.05),NumberSequenceKeypoint.new(1,1)})
- emitter.Parent=att; emitter:Emit(count); Debris:AddItem(anchor,3)
-end
-function Effect.Play(parent, origin, direction, config)
+-- Pure ParticleEmitter / flipbook sprite composition. No visible Parts, meshes, beams or 3D geometry.
+-- Usage: require(path.To.Module).Play(workspace, Vector3.new(0,5,0), Vector3.new(0,0,-1), {})
+local Debris=game:GetService("Debris")
+local Effect={}
+local DEFAULT_COLOR=Color3.fromRGB(__R__,__G__,__B__)
+local DEFAULT_SCALE=__SCALE__
+local LAYERS={__LAYERS__}
+local function seq(a,b,c) return NumberSequence.new({NumberSequenceKeypoint.new(0,a),NumberSequenceKeypoint.new(.5,b),NumberSequenceKeypoint.new(1,c)}) end
+function Effect.Play(parent,origin,direction,config)
  config=config or {}; parent=parent or workspace
- local color=config.Color or DEFAULT_COLOR
- local scale=math.clamp(tonumber(config.Scale) or DEFAULT_SCALE,.25,5)
- local count=math.clamp(math.floor(tonumber(config.ParticleCount) or DEFAULT_COUNT),8,100)
  direction=(direction and direction.Magnitude>0) and direction.Unit or Vector3.new(0,0,-1)
- local target=origin+direction*24*scale
- local folder=Instance.new("Folder"); folder.Name="AetherForge__TYPE__"; folder.Parent=parent
- Debris:AddItem(folder,math.clamp(tonumber(config.Lifetime) or 6,1,20))
- __BODY__
- addParticles(folder,origin,color,count,config.TextureId)
+ local scale=math.clamp(tonumber(config.Scale) or DEFAULT_SCALE,.2,5)
+ local color=config.Color or DEFAULT_COLOR
+ local folder=Instance.new("Folder"); folder.Name="AetherForge2D_ __TYPE__"; folder.Parent=parent
+ local anchor=Instance.new("Part"); anchor.Name="InvisibleParticleAnchor"; anchor.Size=Vector3.new(.05,.05,.05); anchor.Transparency=1
+ anchor.Anchored=true; anchor.CanCollide=false; anchor.CanTouch=false; anchor.CanQuery=false; anchor.CastShadow=false
+ anchor.CFrame=CFrame.lookAt(origin,origin+direction); anchor.Parent=folder
+ for i,layer in ipairs(LAYERS) do
+  local attachment=Instance.new("Attachment"); attachment.Name=layer.name; attachment.Position=layer.offset*scale; attachment.Parent=anchor
+  local emitter=Instance.new("ParticleEmitter")
+  emitter.Name=layer.name
+  local texture=config.TextureId or layer.textureId
+  if texture and texture~="" then emitter.Texture=texture end
+  emitter.Rate=config.EmitView and layer.rate or 0
+  emitter.Lifetime=NumberRange.new(layer.lifeMin,layer.lifeMax)
+  emitter.Speed=NumberRange.new(layer.speedMin*scale,layer.speedMax*scale)
+  emitter.SpreadAngle=Vector2.new(layer.spreadX,layer.spreadY)
+  emitter.Drag=layer.drag; emitter.LightEmission=layer.light
+  emitter.Rotation=NumberRange.new(layer.rotMin,layer.rotMax)
+  emitter.RotSpeed=NumberRange.new(layer.rotSpeedMin,layer.rotSpeedMax)
+  emitter.Size=seq(layer.sizeStart*scale,layer.sizeMid*scale,layer.sizeEnd*scale)
+  emitter.Transparency=seq(layer.transStart,layer.transMid,layer.transEnd)
+  emitter.Color=ColorSequence.new(color,Color3.new(1,.78,.4))
+  emitter.Parent=attachment
+  if not config.EmitView then emitter:Emit(math.clamp(math.floor(layer.emitCount*(tonumber(config.ParticleMultiplier) or 1)),0,250)) end
+ end
+ Debris:AddItem(folder,math.clamp(tonumber(config.Lifetime) or 8,1,30))
  return folder
 end
 return Effect
 ]=]
- local body=""
- if kind=="Beam" then body="local a=makePart(folder,'BeamA',Vector3.new(.2,.2,.2),CFrame.new(origin),color); local b=makePart(folder,'BeamB',Vector3.new(.2,.2,.2),CFrame.new(target),color); local at0=Instance.new('Attachment',a); local at1=Instance.new('Attachment',b); local beam=Instance.new('Beam'); beam.Attachment0=at0; beam.Attachment1=at1; beam.Width0=2.5*scale; beam.Width1=.3*scale; beam.FaceCamera=true; beam.LightEmission=1; beam.Color=ColorSequence.new(color); beam.Parent=folder"
- elseif kind=="Crater" then body="for i=1,24 do local a=i*math.pi*2/24; local r=6*scale; local rock=makePart(folder,'CraterRock',Vector3.new(2,2.5,1.8)*scale,CFrame.new(origin+Vector3.new(math.cos(a)*r,1,math.sin(a)*r))*CFrame.Angles(0,a,math.rad(20)),Color3.fromRGB(78,72,68),nil,Enum.Material.Slate); TweenService:Create(rock,TweenInfo.new(.45),{Position=rock.Position+Vector3.new(0,2*scale,0)}):Play() end; local ring=makePart(folder,'CraterRing',Vector3.new(1,.2,1),CFrame.new(origin),color,Enum.PartType.Cylinder); ring.CFrame=ring.CFrame*CFrame.Angles(0,0,math.rad(90)); TweenService:Create(ring,TweenInfo.new(.8),{Size=Vector3.new(15*scale,.2,15*scale),Transparency=1}):Play()"
- elseif kind=="Fireball" then body="local ball=makePart(folder,'Fireball',Vector3.new(3.5,3.5,3.5)*scale,CFrame.new(origin),color,Enum.PartType.Ball); local light=Instance.new('PointLight',ball); light.Color=color; light.Brightness=3; light.Range=18*scale; local x=Instance.new('Attachment',ball); x.Position=Vector3.new(0,0,1.3); local y=Instance.new('Attachment',ball); y.Position=Vector3.new(0,0,-1.3); local trail=Instance.new('Trail'); trail.Attachment0=x; trail.Attachment1=y; trail.Lifetime=.45; trail.Color=ColorSequence.new(color); trail.Parent=ball; TweenService:Create(ball,TweenInfo.new(.9),{Position=target,Size=Vector3.new(.3,.3,.3)}):Play()"
- elseif kind=="Shockwave" then body="for i=1,4 do local ring=makePart(folder,'ShockwaveRing',Vector3.new(1,.18,1),CFrame.new(origin+Vector3.new(0,i*.12,0)),color,Enum.PartType.Cylinder); ring.CFrame=ring.CFrame*CFrame.Angles(0,0,math.rad(90)); TweenService:Create(ring,TweenInfo.new(.85),{Size=Vector3.new((12+i*4)*scale,.18,(12+i*4)*scale),Transparency=1}):Play() end"
- elseif kind=="Flame Rain" then body="for i=1,12 do local offset=Vector3.new(math.random(-12,12),math.random(16,28),math.random(-12,12))*scale; local meteor=makePart(folder,'FlameMeteor',Vector3.new(1.2,2.5,1.2)*scale,CFrame.new(origin+offset),color,Enum.PartType.Ball); TweenService:Create(meteor,TweenInfo.new(.9),{Position=origin+Vector3.new(offset.X,-2,offset.Z),Transparency=1}):Play() end"
- else body="local core=makePart(folder,'AuraCore',Vector3.new(2,2,2)*scale,CFrame.new(origin),color,Enum.PartType.Ball); TweenService:Create(core,TweenInfo.new(1.2),{Size=Vector3.new(7,7,7)*scale,Transparency=1}):Play(); for i=1,3 do local ring=makePart(folder,'AuraRing',Vector3.new(1,.15,1),CFrame.new(origin+Vector3.new(0,i*.4,0)),color,Enum.PartType.Cylinder); ring.CFrame=ring.CFrame*CFrame.Angles(0,0,math.rad(90)); TweenService:Create(ring,TweenInfo.new(1.2),{Size=Vector3.new((7+i*2)*scale,.15,(7+i*2)*scale),Transparency=1}):Play() end"
- end
- local layers=spec and type(spec.visualLayers)=="table" and table.concat(spec.visualLayers,", ") or "Core, particles"
- local replacements={__TYPE__=kind,__PROMPT__=safePrompt,__LAYERS__=layers,__R__=tostring(math.floor(rgb[1] or 255)),__G__=tostring(math.floor(rgb[2] or 105)),__B__=tostring(math.floor(rgb[3] or 35)),__SCALE__=tostring(scale),__COUNT__=tostring(count),__BODY__=body}
- for key,value in pairs(replacements) do template=template:gsub(key,function() return value end) end
- local s=template
- return s
+ local replacements={__TYPE__=kind,__PROMPT__=promptSafe,__R__=tostring(math.floor(rgb[1] or 255)),__G__=tostring(math.floor(rgb[2] or 105)),__B__=tostring(math.floor(rgb[3] or 35)),__SCALE__=tostring(tonumber(spec and spec.scale) or 1),__LAYERS__=table.concat(rows,",\n ")}
+ for key,value in pairs(replacements) do source=source:gsub(key,function() return value end) end
+ return source
 end
 
 local function runAI(mode)
@@ -213,17 +227,17 @@ local function runAI(mode)
  message(text,false)
  local query=text
  if mode=="improve" then query="Improve and significantly refine this Roblox VFX design. Add more visual depth, distinct layered shapes, richer motion and better composition while keeping it performant. Existing idea: "..text end
- status.Text="Contacting Gemini through secure Cloudflare Worker..."
- local ok,result=pcall(function() return generateAI:InvokeServer(query,selectedType) end)
+ status.Text="Contacting free Cloudflare Workers AI..."
+ local ok,result=pcall(function() return generateAI:InvokeServer(query,selectedType,mode) end)
  local spec=nil
  if ok and type(result)=="table" and result.ok==true and type(result.spec)=="table" then
   spec=result.spec; selectedType=spec.effectType or selectedType; currentSpec=spec
-  status.Text="Gemini AI • "..tostring(result.model or "connected").." • Design received"
+  status.Text="Cloudflare Workers AI • "..tostring(result.model or "connected").." • "..tostring(#(spec.layers or {})).." particle layers"
   message("Created "..selectedType..". Layers: "..table.concat(spec.visualLayers or {},", ")..". "..tostring(spec.designNotes or ""),true)
  else
   local reason=type(result)=="table" and result.error or tostring(result)
   status.Text="AI unavailable: "..tostring(reason).." (local fallback)"
-  spec={effectType=selectedType,colorRGB={255,105,35},scale=1,particleCount=32,visualLayers={"Core","Energy ring","Particle layer"},designNotes="Local fallback template"}
+  spec={effectType=selectedType,colorRGB={255,105,35},scale=1,particleCount=32,visualLayers={"Core","Glow","Embers"},designNotes="Local fallback; AI not connected",layers={{name="Core Glow",emitCount=60,rate=0,lifetimeMin=.3,lifetimeMax=.7,speedMin=1,speedMax=4,spreadX=45,spreadY=45,lightEmission=1,sizeStart=.2,sizeMid=2,sizeEnd=0,transparencyStart=0,transparencyMid=.2,transparencyEnd=1},{name="Spark Streaks",emitCount=45,rate=0,lifetimeMin=.2,lifetimeMax=.5,speedMin=8,speedMax=18,spreadX=80,spreadY=80,lightEmission=1,sizeStart=.12,sizeMid=.3,sizeEnd=0,transparencyStart=0,transparencyMid=.2,transparencyEnd=1},{name="Soft Smoke",emitCount=30,rate=0,lifetimeMin=.5,lifetimeMax=1.2,speedMin=1,speedMax=3,spreadX=100,spreadY=100,lightEmission=.2,sizeStart=.4,sizeMid=1.8,sizeEnd=2.5,transparencyStart=.4,transparencyMid=.6,transparencyEnd=1}}}
   currentSpec=spec; message("AI gateway is not connected yet. Showing local preview instead. "..tostring(reason),true)
  end
  currentPrompt=text
@@ -234,7 +248,7 @@ local function runAI(mode)
 end
 generate.Activated:Connect(function() runAI("generate") end)
 improve.Activated:Connect(function() runAI("improve") end)
-clear.Activated:Connect(function() prompt.Text=""; code.Text=""; currentSpec=nil; currentPrompt=""; clearWorld(); previewTitle.Text="3D LIVE PREVIEW  •  EMPTY STAGE"; status.Text="Workspace cleared"; for _,v in ipairs(chat:GetChildren()) do if v:IsA("TextLabel") then v:Destroy() end end; message("Workspace cleared. Describe a new effect.",true) end)
+clear.Activated:Connect(function() prompt.Text=""; code.Text=""; currentSpec=nil; currentPrompt=""; clearWorld(); previewTitle.Text="2D PARTICLE PREVIEW  •  EMPTY STAGE"; status.Text="Workspace cleared"; for _,v in ipairs(chat:GetChildren()) do if v:IsA("TextLabel") then v:Destroy() end end; message("Workspace cleared. Describe a new effect.",true) end)
 copy.Activated:Connect(function() code:CaptureFocus(); code.CursorPosition=#code.Text+1; status.Text="Code selected in the ModuleScript box. Use Select All → Copy." end)
 saveModule.Activated:Connect(function() status.Text="Create a ModuleScript in ReplicatedStorage and paste the full code from this panel." end)
 themeBtn.Activated:Connect(function()
@@ -249,4 +263,4 @@ themeBtn.Activated:Connect(function()
 end)
 local manifestOk,manifest=pcall(function() return fetchManifest:InvokeServer() end)
 if manifestOk and type(manifest)=="table" then status.Text="GitHub manifest "..tostring(manifest.version or "loaded").." • ready" else status.Text="Ready • manifest unavailable" end
-print("[AetherForge] v2 white workspace + isolated 3D preview + chat + improve loaded")
+print("[AetherForge] 2D ParticleEmitter workspace + chat + improve loaded")
