@@ -1,6 +1,6 @@
 {
   "schema": "aetherforge.roblox.v1",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "AetherForge Roblox runtime manifest. Data only; no remote code execution.",
   "textureCategories": [
     {
@@ -952,6 +952,42 @@
       "frames": 1,
       "source": "roblox-engine-builtin",
       "verified": true
+    },
+    {
+      "id": "6823766871",
+      "name": "Soft Circle Glow",
+      "category": "aura",
+      "flipbookGrid": "None",
+      "frames": 1,
+      "source": "public-particle-texture-reference",
+      "verified": false
+    },
+    {
+      "id": "2282042320",
+      "name": "Square Particle",
+      "category": "shape",
+      "flipbookGrid": "None",
+      "frames": 1,
+      "source": "public-particle-texture-reference",
+      "verified": false
+    },
+    {
+      "id": "1084981840",
+      "name": "Smoke Puff",
+      "category": "smoke",
+      "flipbookGrid": "None",
+      "frames": 1,
+      "source": "public-particle-texture-reference",
+      "verified": false
+    },
+    {
+      "id": "2273547790",
+      "name": "Star Sparkle",
+      "category": "impact",
+      "flipbookGrid": "None",
+      "frames": 1,
+      "source": "public-particle-texture-reference",
+      "verified": false
     }
   ],
   "generation": {
