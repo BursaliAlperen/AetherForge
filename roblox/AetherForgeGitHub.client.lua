@@ -72,6 +72,23 @@ for i,t in ipairs(TYPES) do
 end
 setType(selectedType)
 
+local historyButton=make("TextButton",{AnchorPoint=Vector2.new(1,0),Position=UDim2.new(1,-12,0,10),Size=UDim2.fromOffset(76,23),Text="HISTORY",Font=Enum.Font.GothamBold,TextSize=9,TextColor3=Color3.fromRGB(65,100,170),BackgroundColor3=Color3.fromRGB(235,241,250),BorderSizePixel=0},left)
+make("UICorner",{CornerRadius=UDim.new(0,7)},historyButton)
+local historyPanel=make("ScrollingFrame",{Visible=false,Position=UDim2.fromOffset(10,40),Size=UDim2.new(1,-20,1,-190),BackgroundColor3=Color3.fromRGB(250,252,255),BorderSizePixel=0,ScrollBarThickness=4,CanvasSize=UDim2.new(),AutomaticCanvasSize=Enum.AutomaticSize.Y,ZIndex=20},left)
+make("UICorner",{CornerRadius=UDim.new(0,9)},historyPanel)
+make("UIListLayout",{Padding=UDim.new(0,5),SortOrder=Enum.SortOrder.LayoutOrder},historyPanel)
+make("UIPadding",{PaddingTop=UDim.new(0,7),PaddingBottom=UDim.new(0,7),PaddingLeft=UDim.new(0,7),PaddingRight=UDim.new(0,7)},historyPanel)
+local function refreshHistory()
+ for _,v in ipairs(historyPanel:GetChildren()) do if v:IsA("TextButton") then v:Destroy() end end
+ for i=#historyEntries,1,-1 do
+  local entry=historyEntries[i]
+  local b=make("TextButton",{LayoutOrder=#historyEntries-i+1,Size=UDim2.new(1,-4,0,38),BackgroundColor3=Color3.fromRGB(235,241,250),BorderSizePixel=0,Text="  "..entry.kind.." • "..entry.prompt,TextColor3=Color3.fromRGB(48,64,92),Font=Enum.Font.Gotham,TextSize=9,TextWrapped=true,TextXAlignment=Enum.TextXAlignment.Left,ZIndex=21},historyPanel)
+  make("UICorner",{CornerRadius=UDim.new(0,7)},b)
+  b.Activated:Connect(function() prompt.Text=entry.prompt; historyPanel.Visible=false; status.Text="History prompt restored. Press Generate or Improve." end)
+ end
+end
+historyButton.Activated:Connect(function() refreshHistory(); historyPanel.Visible=not historyPanel.Visible end)
+
 local optionRow=make("Frame",{BackgroundTransparency=1,Position=UDim2.new(0,10,1,-141),Size=UDim2.new(1,-20,0,27)},left)
 make("UIListLayout",{FillDirection=Enum.FillDirection.Horizontal,Padding=UDim.new(0,5)},optionRow)
 local function optionButton(title,width)
@@ -124,7 +141,7 @@ local previewControls=make("Frame",{BackgroundTransparency=1,AnchorPoint=Vector2
 make("UIListLayout",{FillDirection=Enum.FillDirection.Horizontal,HorizontalAlignment=Enum.HorizontalAlignment.Right,Padding=UDim.new(0,4)},previewControls)
 local zoomOut=actionButton("−",Color3.fromRGB(105,120,145),previewControls,.13)
 local zoomIn=actionButton("+",Color3.fromRGB(105,120,145),previewControls,.13)
-local emitToggle=actionButton("EMIT VIEW: OFF",Color3.fromRGB(65,112,210),previewControls,.70)
+local emitToggle=actionButton("EMIT VIEW: ON",Color3.fromRGB(35,155,125),previewControls,.70)
 local previewZoom=24
 local moduleLabel=make("TextLabel",{BackgroundTransparency=1,Position=UDim2.new(0,12,.66,69),Size=UDim2.new(1,-24,0,20),Text="GENERATED MODULESCRIPT",Font=Enum.Font.GothamBold,TextSize=11,TextColor3=Color3.fromRGB(35,48,70),TextXAlignment=Enum.TextXAlignment.Left},right)
 local code=make("TextBox",{Name="ModuleScriptOutput",Position=UDim2.new(0,10,.66,92),Size=UDim2.new(1,-20,.34,-132),BackgroundColor3=Color3.fromRGB(247,249,252),TextColor3=Color3.fromRGB(44,59,83),PlaceholderText="Generate an effect to build its ModuleScript...",Text="",Font=Enum.Font.Code,TextSize=10,TextWrapped=false,MultiLine=true,ClearTextOnFocus=false,TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,BorderSizePixel=0},right)
@@ -132,13 +149,23 @@ make("UICorner",{CornerRadius=UDim.new(0,8)},code)
 make("UIPadding",{PaddingTop=UDim.new(0,8),PaddingLeft=UDim.new(0,8),PaddingRight=UDim.new(0,8)},code)
 local codeActions=make("Frame",{BackgroundTransparency=1,AnchorPoint=Vector2.new(1,1),Position=UDim2.new(1,-10,1,-8),Size=UDim2.fromOffset(220,29)},right)
 make("UIListLayout",{FillDirection=Enum.FillDirection.Horizontal,HorizontalAlignment=Enum.HorizontalAlignment.Right,Padding=UDim.new(0,6)},codeActions)
-local copy=actionButton("SELECT / COPY CODE",Color3.fromRGB(65,112,210),codeActions,.64)
+local copy=actionButton("COPY MODULE",Color3.fromRGB(65,112,210),codeActions,.64)
 local saveModule=actionButton("MODULE INFO",Color3.fromRGB(105,120,145),codeActions,.34)
+
+local generatingOverlay=make("Frame",{Name="GeneratingOverlay",Visible=false,AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.5),Size=UDim2.fromOffset(310,118),BackgroundColor3=Color3.fromRGB(255,255,255),BorderSizePixel=0,ZIndex=40},root)
+make("UICorner",{CornerRadius=UDim.new(0,14)},generatingOverlay)
+make("UIStroke",{Color=Color3.fromRGB(75,125,225),Thickness=2},generatingOverlay)
+local generatingTitle=make("TextLabel",{BackgroundTransparency=1,Position=UDim2.fromOffset(16,12),Size=UDim2.new(1,-32,0,26),Text="DESIGNING YOUR VFX",Font=Enum.Font.GothamBlack,TextSize=15,TextColor3=Color3.fromRGB(45,83,160),TextXAlignment=Enum.TextXAlignment.Left,ZIndex=41},generatingOverlay)
+local generatingDetail=make("TextLabel",{BackgroundTransparency=1,Position=UDim2.fromOffset(16,42),Size=UDim2.new(1,-32,0,20),Text="Planning layers • matching textures • building emitters",Font=Enum.Font.Gotham,TextSize=10,TextColor3=Color3.fromRGB(105,120,145),TextXAlignment=Enum.TextXAlignment.Left,ZIndex=41},generatingOverlay)
+local progressBack=make("Frame",{Position=UDim2.fromOffset(16,78),Size=UDim2.new(1,-32,0,9),BackgroundColor3=Color3.fromRGB(229,236,248),BorderSizePixel=0,ZIndex=41},generatingOverlay)
+make("UICorner",{CornerRadius=UDim.new(1,0)},progressBack)
+local progressFill=make("Frame",{Size=UDim2.new(.08,0,1,0),BackgroundColor3=Color3.fromRGB(70,125,225),BorderSizePixel=0,ZIndex=42},progressBack)
+make("UICorner",{CornerRadius=UDim.new(1,0)},progressFill)
 local status=make("TextLabel",{BackgroundTransparency=1,Position=UDim2.new(0,12,1,-22),Size=UDim2.new(1,-24,0,16),Text="Connecting to server...",Font=Enum.Font.Gotham,TextSize=9,TextColor3=Color3.fromRGB(120,133,154),TextXAlignment=Enum.TextXAlignment.Left},right)
 
 local previewEmitters={}
 local previewScale=1
-local emitView=false
+local emitView=true
 local function clearWorld()
  for _,entry in ipairs(previewEmitters) do
   if entry.view then pcall(function() entry.view:Destroy() end) end
@@ -192,7 +219,9 @@ local function render(kind,spec)
     if okView then viewEmitter=resultView end
    end
    local count=math.clamp(math.floor(tonumber(layer.emitCount) or 25),0,160)
-   local rate=math.clamp(tonumber(layer.rate) or 0,0,80)
+   local rate=math.clamp(math.max(tonumber(layer.rate) or 0,count/math.max(1,tonumber(spec.duration) or 5)),0,80)
+   emitter.Rate=emitView and rate or 0
+   emitter.Enabled=emitView
    table.insert(previewEmitters,{emitter=emitter,view=viewEmitter,count=count,rate=rate})
    if viewEmitter then
     if emitView and rate>0 then viewEmitter:Start() else viewEmitter:Emit(count) end
@@ -215,7 +244,7 @@ local function moduleSource(kind,spec,promptText)
  for _,l in ipairs(layers) do
   if l.enabled~=false then
    local function n(k,d) return tostring(tonumber(l[k]) or d) end
-   rows[#rows+1]="{name="..string.format("%q",tostring(l.name or "ParticleLayer"))..",textureId="..string.format("%q",tostring(l.textureId or ""))..",rate="..n("rate",0)..",emitCount="..n("emitCount",30)..",lifeMin="..n("lifetimeMin",.3)..",lifeMax="..n("lifetimeMax",.8)..",speedMin="..n("speedMin",1)..",speedMax="..n("speedMax",7)..",spreadX="..n("spreadX",45)..",spreadY="..n("spreadY",45)..",drag="..n("drag",1)..",light="..n("lightEmission",1)..",rotMin="..n("rotationMin",-180)..",rotMax="..n("rotationMax",180)..",rotSpeedMin="..n("rotSpeedMin",-90)..",rotSpeedMax="..n("rotSpeedMax",90)..",sizeStart="..n("sizeStart",.2)..",sizeMid="..n("sizeMid",1)..",sizeEnd="..n("sizeEnd",0)..",transStart="..n("transparencyStart",0)..",transMid="..n("transparencyMid",.2)..",transEnd="..n("transparencyEnd",1)..",offset=Vector3.new("..n("offsetX",0)..","..n("offsetY",0)..","..n("offsetZ",0)..")}"
+   rows[#rows+1]="{name="..string.format("%q",tostring(l.name or "ParticleLayer"))..",textureId="..string.format("%q",tostring(l.textureId or ""))..",rate="..n("rate",0)..",emitCount="..n("emitCount",30)..",lifeMin="..n("lifetimeMin",.3)..",lifeMax="..n("lifetimeMax",.8)..",speedMin="..n("speedMin",1)..",speedMax="..n("speedMax",7)..",spreadX="..n("spreadX",45)..",spreadY="..n("spreadY",45)..",drag="..n("drag",1)..",light="..n("lightEmission",1)..",rotMin="..n("rotationMin",-180)..",rotMax="..n("rotationMax",180)..",rotSpeedMin="..n("rotSpeedMin",-90)..",rotSpeedMax="..n("rotSpeedMax",90)..",sizeStart="..n("sizeStart",.2)..",sizeMid="..n("sizeMid",1)..",sizeEnd="..n("sizeEnd",0)..",transStart="..n("transparencyStart",0)..",transMid="..n("transparencyMid",.2)..",transEnd="..n("transparencyEnd",1)..",direction="..string.format("%q",tostring(l.emissionDirection or "Top"))..",offset=Vector3.new("..n("offsetX",0)..","..n("offsetY",0)..","..n("offsetZ",0)..")}"
   end
  end
  local rgb=spec and spec.colorRGB or {255,105,35}
@@ -246,7 +275,10 @@ function Effect.Play(parent,origin,direction,config)
   emitter.Name=layer.name
   local texture=config.TextureId or layer.textureId
   if texture and texture~="" then emitter.Texture=texture end
-  emitter.Rate=config.EmitView and layer.rate or 0
+  emitter.EmissionDirection=Enum.NormalId[layer.direction] or Enum.NormalId.Top
+  local loopRate=math.max(layer.rate,layer.emitCount/math.max(1,tonumber(config.Duration) or 5))
+  emitter.Rate=(config.Loop==false) and 0 or loopRate
+  emitter.Enabled=config.Loop~=false
   emitter.Lifetime=NumberRange.new(layer.lifeMin,layer.lifeMax)
   emitter.Speed=NumberRange.new(layer.speedMin*scale,layer.speedMax*scale)
   emitter.SpreadAngle=Vector2.new(layer.spreadX,layer.spreadY)
@@ -257,9 +289,13 @@ function Effect.Play(parent,origin,direction,config)
   emitter.Transparency=seq(layer.transStart,layer.transMid,layer.transEnd)
   emitter.Color=ColorSequence.new(color,Color3.new(1,.78,.4))
   emitter.Parent=attachment
-  if not config.EmitView then emitter:Emit(math.clamp(math.floor(layer.emitCount*(tonumber(config.ParticleMultiplier) or 1)),0,250)) end
+  if config.Loop==false then emitter:Emit(math.clamp(math.floor(layer.emitCount*(tonumber(config.ParticleMultiplier) or 1)),0,250)) end
  end
- Debris:AddItem(folder,math.clamp(tonumber(config.Lifetime) or 8,1,30))
+ local duration=math.clamp(tonumber(config.Duration) or 6,1,30)
+ if config.Loop~=false then
+  task.delay(duration,function() if folder.Parent then for _,d in ipairs(folder:GetDescendants()) do if d:IsA("ParticleEmitter") then d.Enabled=false end end end end)
+ end
+ Debris:AddItem(folder,duration+6)
  return folder
 end
 return Effect
@@ -274,12 +310,23 @@ local function runAI(mode)
  local text=prompt.Text
  if #text:gsub("%s","")<3 then status.Text="Enter a longer prompt first."; return end
  busy=true; generate.Text=mode=="improve" and "IMPROVING..." or "GENERATING..."
+ generatingTitle.Text=mode=="improve" and "IMPROVING YOUR VFX" or "DESIGNING YOUR VFX"
+ generatingDetail.Text="Analyzing prompt • planning layers • selecting sprites"
+ generatingOverlay.Visible=true; progressFill.Size=UDim2.new(.08,0,1,0)
+ task.spawn(function()
+  while busy and generatingOverlay.Visible do
+   local tw=TweenService:Create(progressFill,TweenInfo.new(1.25,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut),{Size=UDim2.new(.88,0,1,0)})
+   tw:Play(); tw.Completed:Wait()
+   if not busy then break end
+   progressFill.Size=UDim2.new(.08,0,1,0)
+  end
+ end)
  message(text,false)
- table.insert(historyEntries,{prompt=text,kind=selectedType,mode=mode,at=os.date("%H:%M:%S")})
+ table.insert(historyEntries,{prompt=text,kind=selectedType,mode=mode,at=os.date("%H:%M:%S")}); while #historyEntries>40 do table.remove(historyEntries,1) end; refreshHistory()
  local query=text
- if mode=="improve" then local prior=currentSpec and type(currentSpec.visualLayers)=="table" and table.concat(currentSpec.visualLayers,", ") or "none"; query="IMPROVE this existing Roblox 2D ParticleEmitter effect substantially. Do not use 3D geometry. Add 5–8 distinct sprite layers, richer motion, timing, curves and contrast. Existing layers: "..prior..". Original concept: "..text end
+ if mode=="improve" then query="Improve this effect while preserving its concept. Original prompt: "..text end
  status.Text="Contacting free Cloudflare Workers AI..."
- local options={style=selectedStyle,quality=selectedQuality,textureMode=textureMode}
+ local options={style=selectedStyle,quality=selectedQuality,textureMode=textureMode,previousSpec=mode=="improve" and currentSpec or nil}
  local ok,result=pcall(function() return generateAI:InvokeServer(query,selectedType,mode,options) end)
  local spec=nil
  if ok and type(result)=="table" and result.ok==true and type(result.spec)=="table" then
@@ -296,7 +343,7 @@ local function runAI(mode)
  render(selectedType,spec)
  code.Text=moduleSource(selectedType,spec,text)
  moduleLabel.Text="GENERATED MODULESCRIPT  •  "..selectedType
- generate.Text="GENERATE"; busy=false
+ generate.Text="GENERATE"; busy=false; generatingOverlay.Visible=false
 end
 generate.Activated:Connect(function() runAI("generate") end)
 zoomIn.Activated:Connect(function() previewZoom=math.max(8,previewZoom-3); camera.CFrame=CFrame.lookAt(Vector3.new(0,0,previewZoom),Vector3.new(0,0,0)) end)
@@ -316,8 +363,15 @@ emitToggle.Activated:Connect(function()
  emitToggle.Text=emitView and "EMIT VIEW: ON" or "EMIT VIEW: OFF"
 end)
 improve.Activated:Connect(function() runAI("improve") end)
-clear.Activated:Connect(function() prompt.Text=""; code.Text=""; currentSpec=nil; currentPrompt=""; clearWorld(); previewTitle.Text="2D PARTICLE PREVIEW  •  EMPTY STAGE"; textureImage.Image=""; textureCaption.Text="NO TEXTURE"; status.Text="Workspace cleared"; message("Preview cleared. Previous prompts remain in chat history.",true) end)
-copy.Activated:Connect(function() code:CaptureFocus(); code.CursorPosition=#code.Text+1; status.Text="Code selected in the ModuleScript box. Use Select All → Copy." end)
+clear.Activated:Connect(function() prompt.Text=""; code.Text=""; historyPanel.Visible=false; currentSpec=nil; currentPrompt=""; clearWorld(); previewTitle.Text="2D PARTICLE PREVIEW  •  EMPTY STAGE"; textureImage.Image=""; textureCaption.Text="NO TEXTURE"; status.Text="Workspace cleared"; message("Preview cleared. Previous prompts remain in chat history.",true) end)
+copy.Activated:Connect(function()
+ if code.Text=="" then status.Text="Generate an effect before copying."; return end
+ code:CaptureFocus()
+ pcall(function() code.SelectionStart=1; code.CursorPosition=#code.Text end)
+ status.Text="All ModuleScript code selected. Use your device Copy action."
+ copy.Text="CODE SELECTED"
+ task.delay(1.8,function() if copy.Parent then copy.Text="COPY MODULE" end end)
+end)
 saveModule.Activated:Connect(function() status.Text="Create a ModuleScript in ReplicatedStorage and paste the full code from this panel." end)
 themeBtn.Activated:Connect(function()
  darkTheme=not darkTheme
