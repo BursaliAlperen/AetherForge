@@ -574,7 +574,7 @@ histTabBtn.MouseButton1Click:Connect(function() toggleDrawer("HISTORY") end)
 
 local function updateWorkerPill(mode)
 	state.workerMode = mode or "AI OFFLINE"
-	if state.workerMode == "CF LIVE" or state.workerMode == "CF READY" then
+	if state.workerMode == "CF LIVE" or state.workerMode == "CF LINKED" then
 		workerPill.Text = state.workerMode
 		workerPill.BackgroundColor3 = C_GREEN
 		workerPill.TextColor3 = C_LIGHT
