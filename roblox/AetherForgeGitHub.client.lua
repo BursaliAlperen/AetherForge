@@ -282,7 +282,8 @@ local function moduleSource(kind,spec,promptText)
 -- Effect: __TYPE__
 -- Prompt: __PROMPT__
 -- Pure ParticleEmitter / flipbook sprite composition. No visible Parts, meshes, beams or 3D geometry.
--- Usage: local fx=require(path.To.Module).Play(workspace, Vector3.new(0,5,0), Vector3.new(0,0,-1), {Loop=true})\n-- Stop: fx:Stop()  Resume: fx:Resume()  Destroy: fx:Destroy()
+-- Usage: local fx=require(path.To.Module).Play(workspace, Vector3.new(0,5,0), Vector3.new(0,0,-1), {Loop=true})
+-- Stop: fx:Stop()  Resume: fx:Resume()  Destroy: fx:Destroy()
 local Debris=game:GetService("Debris")
 local Effect={}
 local DEFAULT_COLOR=Color3.fromRGB(__R__,__G__,__B__)
