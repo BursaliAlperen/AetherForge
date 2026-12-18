@@ -1,6 +1,43 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090b14"><title>AetherForge — Roblox ModuleScript Forge</title><link rel="stylesheet" href="styles.css"></head>
-<body><header><a class="brand" href="#"><b>A</b> AETHERFORGE</a><span>ROBLOX LUАU WORKSHOP</span></header>
-<main><section class="hero"><small>✦ THE ABILITY WORKSHOP</small><h1>Forge your next<br><em>anime ability.</em></h1><p>Describe the power. Generate layered ParticleEmitter effects and animated 3D Roblox geometry in one copy-ready Luau ModuleScript.</p></section>
-<section class="workspace"><article class="panel"><small>01 / CONFIGURE</small><h2>Ability blueprint</h2><label for="concept">ABILITY CONCEPT</label><textarea id="concept" rows="4">Flame Rain — summon blazing projectiles from the sky and strike a target area.</textarea><label>ELEMENT</label><div id="elements" class="elements"><button class="active" data-el="Flame">🔥 Flame</button><button data-el="Ice">❄ Ice</button><button data-el="Water">◉ Water</button><button data-el="Electric">ϟ Electric</button><button data-el="Wind">〰 Wind</button><button data-el="Shadow">◐ Shadow</button><button data-el="Light">✧ Light</button></div><div class="fields"><div><label for="count">SKILL COUNT</label><select id="count"><option>5</option><option>4</option><option>3</option></select></div><div><label for="intensity">VFX PROFILE</label><select id="intensity"><option>Cinematic</option><option>High</option><option>Optimized</option></select></div></div><label for="texture">OPTIONAL TEXTURE ID</label><input id="texture" placeholder="rbxassetid://123456789 (optional)"><button id="generate" class="generate">✦ Generate ModuleScript <span>↗</span></button><p class="hint">3D Instance generator · AI integration is a later milestone.</p></article>
-<article class="panel output"><div class="output-head"><div><small>02 / YOUR OUTPUT</small><h2>ModuleScript</h2></div><button id="copy" disabled>Copy code</button></div><div id="empty" class="empty"><b>{ }</b><h3>Your code appears here</h3><p>Creates real Parts, rings, pillars, meteors, Beams, lights and ParticleEmitters in Roblox.</p></div><pre id="codebox" hidden><code id="code"></code></pre><div class="foot"><span id="status">● Waiting for blueprint</span><span>ONE MODULE · LUAU</span></div></article></section><footer><span>AETHERFORGE / BUILD YOUR POWER</span><span>Made for Roblox creators</span></footer></main><script src="app.js"></script></body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050811"><title>AQUIL — AI Powered Particle Effect Generator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="game-shell">
+  <div class="top-left"><button class="round-icon" aria-label="Roblox style home">◆</button><button class="round-icon menu" id="menuBtn" aria-label="Open menu">☰</button></div>
+  <div class="brand"><h1>AQUIL</h1><p>AI POWERED PARTICLE EFFECT GENERATOR</p></div>
+  <div class="model-tag"><small>MODEL</small><span id="themeLabel">Homestead v1 (7x0)</span></div>
+  <main class="stage">
+    <div class="preview" id="preview">
+      <div class="preview-glow"></div><div class="preview-core"></div><div class="preview-ring ring-a"></div><div class="preview-ring ring-b"></div><div class="preview-particles"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <span class="preview-label" id="previewLabel">FLIPBOOK EMIT PREVIEW</span>
+    </div>
+    <div class="bottom-ui">
+      <div class="left-tools">
+        <button class="tool-btn" id="themeBtn">THEME</button>
+        <button class="tool-btn" id="emitBtn">EMIT VIEW</button>
+        <button class="tool-btn" id="zoomBtn">ZOOM</button>
+        <button class="tool-btn library-btn" id="libraryBtn">SPRITE LIBRARY</button>
+      </div>
+      <div class="prompt-wrap"><textarea id="concept" maxlength="100" placeholder="INSERT PROMPT HERE">Flame Rain — blazing meteors fall from the sky and erupt into a volcanic pillar.</textarea><div class="counter"><span id="countText">82</span>/100</div></div>
+      <div class="right-tools">
+        <button class="tool-btn" id="generate">GENERATE</button>
+        <button class="tool-btn" id="clear">CLEAR</button>
+        <button class="tool-btn copy-btn" id="copy" disabled>COPY CODE<br>FROM HERE</button>
+      </div>
+    </div>
+  </main>
+  <div class="credits"><span>CREDITS: <b>0</b></span><span>TEMPORARY CREDITS: <b>4</b></span></div>
+  <div class="version">V1.00<br><a href="https://github.com/BursaliAlperen/AetherForge" target="_blank" rel="noreferrer">AETHERFORGE / GITHUB</a></div>
+</div>
+
+<div class="modal-backdrop" id="themeModal" hidden><section class="modal"><button class="modal-close" data-close>×</button><h2>THEME SELECTOR</h2><p>Active visual preset</p><button class="choice selected" id="homesteadChoice">HOMESTEAD V1 <span>7x0 · ACTIVE</span></button><p class="modal-note">Homestead uses the screenshot-inspired dark navy canvas, electric-blue outlines and violet controls.</p></section></div>
+<div class="modal-backdrop" id="libraryModal" hidden><section class="modal library-modal"><button class="modal-close" data-close>×</button><h2>SPRITE / FLIPBOOK LIBRARY</h2><p>Starter texture references supplied for this project. Select one to use it in the generated ModuleScript.</p><div id="libraryItems" class="library-items"></div><div class="library-controls"><label>FLIPBOOK GRID<select id="flipGrid"><option value="Grid4x4">4 × 4 · 16 frames</option><option value="Grid2x2">2 × 2 · 4 frames</option><option value="Grid8x8">8 × 8 · 64 frames</option><option value="Grid16x16">16 × 16 · 256 frames</option><option value="None">Static texture / decal</option></select></label><label>FPS<input id="flipFps" type="number" min="1" max="60" value="24"></label><label>CUSTOM TEXTURE ID<input id="customTexture" placeholder="rbxassetid://123456789"></label></div><button class="apply-btn" id="applyTexture">APPLY TEXTURE SETTINGS</button></section></div>
+<div class="status" id="status">● READY — HOMESTEAD V1 ACTIVE</div>
+<script src="app.js"></script>
+</body></html>
