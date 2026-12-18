@@ -88,6 +88,7 @@ local function safeFallback(self, payload, reason)
 end
 
 local function requestWithTimeout(httpService, requestOptions, timeoutSeconds)
+    requestOptions.Timeout = timeoutSeconds
     local signal = Instance.new("BindableEvent")
     local finished = false
     local resultOk = false
