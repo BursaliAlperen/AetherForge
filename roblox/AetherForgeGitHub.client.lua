@@ -198,7 +198,7 @@ return Effect
  elseif kind=="Flame Rain" then body="for i=1,12 do local offset=Vector3.new(math.random(-12,12),math.random(16,28),math.random(-12,12))*scale; local meteor=makePart(folder,'FlameMeteor',Vector3.new(1.2,2.5,1.2)*scale,CFrame.new(origin+offset),color,Enum.PartType.Ball); TweenService:Create(meteor,TweenInfo.new(.9),{Position=origin+Vector3.new(offset.X,-2,offset.Z),Transparency=1}):Play() end"
  else body="local core=makePart(folder,'AuraCore',Vector3.new(2,2,2)*scale,CFrame.new(origin),color,Enum.PartType.Ball); TweenService:Create(core,TweenInfo.new(1.2),{Size=Vector3.new(7,7,7)*scale,Transparency=1}):Play(); for i=1,3 do local ring=makePart(folder,'AuraRing',Vector3.new(1,.15,1),CFrame.new(origin+Vector3.new(0,i*.4,0)),color,Enum.PartType.Cylinder); ring.CFrame=ring.CFrame*CFrame.Angles(0,0,math.rad(90)); TweenService:Create(ring,TweenInfo.new(1.2),{Size=Vector3.new((7+i*2)*scale,.15,(7+i*2)*scale),Transparency=1}):Play() end"
  local layers=spec and type(spec.visualLayers)=="table" and table.concat(spec.visualLayers,", ") or "Core, particles"
- local s=template:gsub("__TYPE__",kind):gsub("__PROMPT__",safePrompt):gsub("__LAYERS__",layers):gsub("__R__",tostring(math.floor(rgb[1] or 255))):gsub("__G__",tostring(math.floor(rgb[2] or 105))):gsub("__B__",tostring(math.floor(rgb[3] or 35))):gsub("__SCALE__",tostring(scale)):gsub("__COUNT__",tostring(count)):gsub("__BODY__",body)
+ local replacements={__TYPE__=kind,__PROMPT__=safePrompt,__LAYERS__=layers,__R__=tostring(math.floor(rgb[1] or 255)),__G__=tostring(math.floor(rgb[2] or 105)),__B__=tostring(math.floor(rgb[3] or 35)),__SCALE__=tostring(scale),__COUNT__=tostring(count),__BODY__=body}\n for key,value in pairs(replacements) do template=template:gsub(key,function() return value end) end\n local s=template
  return s
 end
 
@@ -226,7 +226,7 @@ local function runAI(mode)
  currentPrompt=text
  render(selectedType,spec)
  code.Text=moduleSource(selectedType,spec,text)
- codeLabel.Text="GENERATED MODULESCRIPT  •  "..selectedType
+ moduleLabel.Text="GENERATED MODULESCRIPT  •  "..selectedType
  generate.Text="GENERATE"; busy=false
 end
 generate.Activated:Connect(function() runAI("generate") end)
