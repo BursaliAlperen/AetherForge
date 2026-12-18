@@ -369,7 +369,7 @@ local function runAI(mode)
  local ok,result=pcall(function() return generateAI:InvokeServer(query,selectedType,mode,options) end)
  local spec=nil
  if ok and type(result)=="table" and result.ok==true and type(result.spec)=="table" then
-  spec=result.spec; selectedType=spec.effectType or selectedType; currentSpec=spec; setType(selectedType)
+  spec=result.spec; currentSpec=spec
   status.Text="AETHERFORGE AGENT • "..selectedStyle.." • "..selectedQuality.." • "..tostring(#(spec.layers or {})).." LAYERS"
   message("Prompt analysis selected: "..selectedType..". Created "..selectedType.." • "..selectedStyle.." • "..selectedQuality..". Layers: "..table.concat(spec.visualLayers or {},", ")..". "..tostring(spec.designNotes or ""),true)
  else
