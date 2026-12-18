@@ -101,6 +101,8 @@ TextureLibrary.Verified = {
 
 The Roblox Secrets Store is the recommended production credential store. The temporary WorkerSecret Script attribute is for Studio-only testing and is not a production secret-management method.
 
+The Worker endpoint accepts only EARTH, FIRE, ICE, LIGHTNING, VOID, WATER, and WIND. The existing Studio ElementConfig may contain additional local-only elements; those continue through the local SkillGenerator fallback and are not sent to the Worker. The existing element catalog is not deleted by this integration.
+
 ## 5. Runtime and security notes
 
 - Only the server calls HttpService:RequestAsync; the bearer secret is never sent to a client.
