@@ -22,6 +22,7 @@ local COLORS = {
 }
 local TYPES = {"Beam", "Crater", "Fireball", "Shockwave", "Flame Rain", "Aura"}
 local selectedType = "Fireball"
+local textureAssets = {}
 local busy = false
 local previewFolder
 
@@ -179,7 +180,7 @@ local function tween(obj, duration, goals, style)
     t:Play()
     return t
 end
-local function makeBurst(parent, at, color, amount)
+local function makeBurst(parent, at, color, amount, textureId, flipbook)
     local anchor = part(parent, "ParticleAnchor", Vector3.new(1,1,1), CFrame.new(at), color, Enum.Material.SmoothPlastic, 1)
     local att = make("Attachment", {}, anchor)
     local emitter = make("ParticleEmitter", {
@@ -192,6 +193,15 @@ local function makeBurst(parent, at, color, amount)
         Rotation=NumberRange.new(0,360), RotSpeed=NumberRange.new(-180,180),
         LightInfluence=0, Enabled=false
     }, att)
+    if textureId and textureId ~= "" then
+        emitter.Texture = "rbxassetid://" .. tostring(textureId)
+        if flipbook == true then
+            emitter.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid4x4
+            emitter.FlipbookMode = Enum.ParticleFlipbookMode.OneShot
+            emitter.FlipbookFramerate = NumberRange.new(24)
+            emitter.FlipbookBlendFrames = true
+        end
+    end
     emitter:Emit(amount or 30)
     Debris:AddItem(anchor, 3)
 end
@@ -202,6 +212,13 @@ local function preview(kind, textPrompt)
     if not root then info.Text="Character not ready. Spawn first."; return end
     local folder = newPreview()
     local color = COLORS[kind] or COLORS.Fireball
+    local category = ({Beam="beam",Crater="impact",Fireball="flame",Shockwave="impact",["Flame Rain"]="flame",Aura="aura"})[kind]
+    local chosenAsset
+    for _, asset in ipairs(textureAssets) do
+        if asset.category == category then chosenAsset = asset break end
+    end
+    local textureId = chosenAsset and chosenAsset.id
+    local isFlipbook = chosenAsset and chosenAsset.flipbookGrid == "Grid4x4"
     local origin = root.Position + root.CFrame.LookVector*15 + Vector3.new(0,2,0)
     local forward = root.CFrame.LookVector
     info.Text = kind .. " preview created in front of your character."
@@ -231,7 +248,7 @@ local function preview(kind, textPrompt)
         local ring=part(folder,"CraterGlowRing",Vector3.new(1,.25,1),CFrame.new(ground+Vector3.new(0,.2,0)),color,Enum.Material.Neon,.12,Enum.PartType.Cylinder)
         ring.CFrame=ring.CFrame*CFrame.Angles(0,0,math.rad(90))
         tween(ring,.7,{Size=Vector3.new(18,.25,18),Transparency=1})
-        makeBurst(folder,ground,color,45)
+        makeBurst(folder,ground,color,45,textureId,isFlipbook)
     elseif kind == "Fireball" then
         local ball=part(folder,"Fireball",Vector3.new(4,4,4),CFrame.new(origin),color,Enum.Material.Neon,0,Enum.PartType.Ball)
         local light=make("PointLight",{Color=color,Brightness=3,Range=18},ball)
@@ -239,30 +256,30 @@ local function preview(kind, textPrompt)
         local att1=make("Attachment",{Position=Vector3.new(0,0,-1.5)},ball)
         make("Trail",{Attachment0=att0,Attachment1=att1,Color=ColorSequence.new(color,Color3.fromRGB(255,220,130)),
             Lifetime=.35,LightEmission=1,MinLength=.1},ball)
-        makeBurst(folder,origin,color,22)
+        makeBurst(folder,origin,color,22,textureId,isFlipbook)
         tween(ball,1.1,{Position=origin+forward*32,Size=Vector3.new(1,1,1),Transparency=.2})
-        task.delay(1.05,function() if ball.Parent then makeBurst(folder,ball.Position,color,55); ball:Destroy() end end)
+        task.delay(1.05,function() if ball.Parent then makeBurst(folder,ball.Position,color,55,textureId,isFlipbook); ball:Destroy() end end)
     elseif kind == "Shockwave" then
         local ground=Vector3.new(origin.X,root.Position.Y-2.3,origin.Z)
         for i=1,3 do
             local ring=part(folder,"ShockwaveRing",Vector3.new(1,.22,1),CFrame.new(ground+Vector3.new(0,(i-1)*.12,0))*CFrame.Angles(0,0,math.rad(90)),color,Enum.Material.Neon,.08,Enum.PartType.Cylinder)
             tween(ring,.9,{Size=Vector3.new(30+i*5,.22,30+i*5),Transparency=1})
         end
-        makeBurst(folder,ground,color,35)
+        makeBurst(folder,ground,color,35,textureId,isFlipbook)
     elseif kind == "Flame Rain" then
         for i=1,9 do
             local offset=Vector3.new(math.random(-12,12),math.random(22,34),math.random(-12,12))
             local meteor=part(folder,"FlameMeteor",Vector3.new(1.8,1.8,1.8),CFrame.new(origin+offset),color,Enum.Material.Neon,0,Enum.PartType.Ball)
             make("PointLight",{Color=color,Brightness=2,Range=10},meteor)
             tween(meteor,.8,{Position=origin+Vector3.new(offset.X,-2,offset.Z),Size=Vector3.new(.3,.3,.3)})
-            task.delay(.78,function() if meteor.Parent then makeBurst(folder,meteor.Position,color,24); meteor:Destroy() end end)
+            task.delay(.78,function() if meteor.Parent then makeBurst(folder,meteor.Position,color,24,textureId,isFlipbook); meteor:Destroy() end end)
         end
     elseif kind == "Aura" then
         local base=part(folder,"AuraCore",Vector3.new(2,2,2),CFrame.new(origin),color,Enum.Material.Neon,.35,Enum.PartType.Ball)
         local ring=part(folder,"AuraRing",Vector3.new(1,.18,1),CFrame.new(origin-Vector3.new(0,1.8,0))*CFrame.Angles(0,0,math.rad(90)),color,Enum.Material.Neon,.12,Enum.PartType.Cylinder)
         tween(base,1.4,{Size=Vector3.new(9,9,9),Transparency=1})
         tween(ring,1.4,{Size=Vector3.new(11,.18,11),Transparency=1})
-        makeBurst(folder,origin,color,48)
+        makeBurst(folder,origin,color,48,textureId,isFlipbook)
     end
 end
 
@@ -291,7 +308,8 @@ local ok, result = pcall(function() return fetch:InvokeServer() end)
 if ok and type(result)=="table" and result.schema=="aetherforge.roblox.v1" then
     status.Text="GITHUB ONLINE  •  v"..tostring(result.version or "?")
     status.TextColor3=Color3.fromRGB(100,225,165)
-    print("[AetherForge] Manifest loaded:",result.version)
+    textureAssets = type(result.assets) == "table" and result.assets or {}
+    print("[AetherForge] Manifest loaded:",result.version,"texture entries:",#textureAssets)
 else
     status.Text="GITHUB OFFLINE"
     status.TextColor3=Color3.fromRGB(255,145,120)
