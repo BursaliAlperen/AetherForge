@@ -65,7 +65,7 @@ BaseplateStud is a surface texture, not a particle sprite; the other six keys ar
 - Verified texture map: [roblox/TextureLibrary.lua](roblox/TextureLibrary.lua)
 - Module exporter: [roblox/SkillGenerator.lua](roblox/SkillGenerator.lua)
 
-The old cloudflare/worker.js and AetherForgeGitHub*.lua files are retained as legacy references. Wrangler deploys only cloudflare/src/index.ts.
+The old cloudflare/worker.js remains imported by src/index.ts as a compatibility module for existing /v1 routes and the deployed VFXJobs Durable Object; it is not deployed as the entrypoint. AetherForgeGitHub*.lua files are retained as legacy references. Wrangler deploys only cloudflare/src/index.ts.
 
 ## Verification status
 
