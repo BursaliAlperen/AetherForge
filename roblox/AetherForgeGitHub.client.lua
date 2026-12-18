@@ -3,7 +3,8 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
-local ViewportEmitter = require(ReplicatedStorage:WaitForChild("ViewportEmitter", 15))
+local viewportEmitterModule = ReplicatedStorage:WaitForChild("ViewportEmitter", 15)
+local ViewportEmitter = viewportEmitterModule and require(viewportEmitterModule) or nil
 local player = Players.LocalPlayer
 local bridge = ReplicatedStorage:WaitForChild("AetherForge", 30)
 if not bridge then warn("[AetherForge] Server bridge missing"); return end
