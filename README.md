@@ -26,12 +26,12 @@ Current preview structures are intentionally distinct:
 - **Flame Rain:** falling meteor projectiles.
 - **Aura:** expanding core and ground ring.
 
-See [Roblox Studio integration guide](docs/ROBLOX-STUDIO-INTEGRATION.md).
+See [Roblox Studio integration guide](docs/ROBLOX-STUDIO-INTEGRATION.md).\n\n## Gemini AI gateway\n\nA Cloudflare Worker in `cloudflare/worker.js` calls Google's Gemini `generateContent` API and returns a constrained JSON VFX design specification. The Gemini key stays in a Cloudflare secret. The Roblox server calls the Worker through a RemoteFunction; the client never sees the key. Deployment and configuration steps are in the integration guide. The gateway is committed but not deployed/configured yet.
 
 ## Honest implementation status
 - Roblox generator UI and local structure previews: prototype implemented in the StarterPlayer LocalScript.
 - GitHub manifest bridge: implemented; data only, 60-second server cache.
-- Homestead AI: **not connected**. A verified API endpoint and trusted backend credentials are still required.
+- Google Gemini integration: Worker gateway and Roblox server/client request path are committed. It becomes live after deploying the Worker and adding the two required secrets/config values; it is not yet deployed or credentialed.
 - Roblox texture catalog: manifest categories exist, but there are currently **zero verified asset entries**. The 1,000+ count is a target, not a completed library.
 - Final single-ModuleScript generation/export: not implemented in the Roblox UI yet.
 - Roblox Studio runtime validation: not yet performed; test in a separate experience and inspect Output.
