@@ -37,6 +37,8 @@ The Worker uses Workers AI JSON Schema mode rather than relying on a prompt-only
 
 The schema requires six unique skill slots and exactly ten layers per skill. The Worker still validates and repairs the result after inference because schema-constrained generation is not a substitute for server-side validation. See the [Cloudflare Workers AI JSON Mode documentation](https://developers.cloudflare.com/workers-ai/features/json-mode/) for supported models and schema behavior.
 
+The existing VFXJobs Durable Object is preserved. The new entrypoint re-exports the existing VFXJobs class and delegates legacy /v1 routes to cloudflare/worker.js. Wrangler keeps the JOBS binding pointed at the same class name and does not create a replacement namespace or add a migration.
+
 ## 2. Verify the Worker
 
 Health check (no token required):
