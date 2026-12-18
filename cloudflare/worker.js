@@ -98,12 +98,84 @@ function normalize(s,selectedType,textureMode,prompt){
   layers:clean.length>=3?clean:[]
  };
 }
+
+async function buildVFX(input,env){
+ const prompt=typeof input.prompt==="string"?input.prompt.trim():"";
+ if(prompt.length<3||prompt.length>700) return {ok:false,error:"Prompt must be 3–700 characters"};
+ const requestedType=input.selectedType==="Auto"||!input.selectedType?"Auto":(TYPES.includes(input.selectedType)?input.selectedType:"Auto");
+ const selectedType=requestedType==="Auto"?inferType(prompt):requestedType;
+ const mode=input.mode==="improve"?"improve":"generate";
+ const styles=["Anime Sprite","Stylized Anime","Cel-Shaded","Painterly","Arcane","Dark Fantasy","Minimal"];
+ const style=styles.includes(input.style)?input.style:"Anime Sprite";
+ const quality=["Performance","High","Ultra","Cinematic"].includes(input.quality)?input.quality:"Ultra";
+ const textureModes=["Auto Best","Flame","Smoke","Beam","Impact","Aura","Slash","Rune","Flipbook"];
+ const textureMode=textureModes.includes(input.textureMode)?input.textureMode:"Auto Best";
+ const briefs={
+  "Flame Rain":"Vertical fire rain: distant micro embers, medium cinders, long hero streaks, white-hot cores, side wisps, separate smoke tails, foreground streaks, sparks, impact flashes, ground dust and rebound embers. Downward motion and layered depth.",
+  "Beam":"Directional energy stream: thin hot core, twin filaments, broad soft halo, parallel streak bundles, travelling motes, side turbulence, charge sparks and terminal flare. Everything aligned to one axis.",
+  "Aura":"Body-centered aura: dense base halo, counter-rotating wisp bands, long curved sprite streaks, rising motes, sharp sparks, outward pulses and soft outer bloom.",
+  "Shockwave":"Expanding impact: preflash, concentric flat ring/arc sprites with staggered expansion, radial streaks, pressure disc, broken arcs, outward dust and delayed sparks.",
+  "Crater":"Ground impact: flash, ground-hugging dust sheet, upward debris sprites, rolling smoke, radial sparks and delayed settling dust. No rocks or meshes.",
+  "Fireball":"Projectile stack: hot head, layered flame shell, long trailing tongues, turbulent smoke wake, ember trail, fast sparks and impact accent.",
+  "Slash":"Crescent slash: curved blade streak, thin white core, two afterimage ribbons, edge sparks, directional speed lines and impact flash.",
+  "Explosion":"Staged detonation: preflash, hot bloom, radial streak fan, ember fragments, smoke billow, shock ring and delayed falling embers.",
+  "Meteor":"Descending meteor: bright leading head, long flame tail, layered smoke wake, side turbulence, trailing embers and separate impact burst.",
+  "Magic Circle":"Flat 2D sigil: rune glyph sprites, rotating orbit particles, outer glow motes, radial ticks and pulsing center. No 3D ring."
+ };
+ const previous=mode==="improve"&&input.previousSpec?JSON.stringify(input.previousSpec).slice(0,7000):"none";
+ const conversation=Array.isArray(input.conversation)?input.conversation.slice(-8).map(x=>({role:x?.role==="assistant"?"assistant":"user",content:String(x?.content||"").slice(0,350)})):[];
+ const compactCatalog=SAFE_TEXTURE_OPTIONS.filter(t=>textureMode==="Auto Best"||textureMode==="Flipbook"?(["flame","smoke","impact","aura"].includes(t.category)):t.category===textureMode.toLowerCase());
+ const userPrompt="Chat context: "+JSON.stringify(conversation).slice(0,2200)+"\\n"+(mode==="improve"?"Improve existing design, preserve identity and add meaningful layers. Existing spec: "+previous+"\\n":"Create a new effect.\\n")+"Effect mode: "+requestedType+". Detected type: "+selectedType+". Visual style: "+style+". Quality: "+quality+".\\nEffect design: "+(briefs[selectedType]||"Layered 2D particle composition.")+"\\nUser prompt: "+prompt+"\\nUse one coherent palette and art direction. Return JSON with an array of 12–16 distinct particle layers. Each layer needs a unique visual role, different size/rate/lifetime/speed/transparency and useful offsets. Do not output generic repeated bursts. Use only these transparent built-in texture candidates: "+JSON.stringify(compactCatalog)+". Do not invent asset IDs. No 3D geometry. Exact top-level keys: effectType,colorRGB,scale,cameraZoom,duration,particleCount,visualLayers,layers,designNotes. The actual particle layer objects may be placed in either layers OR visualLayers; do not make both numeric.";
+ const result=await env.AI.run("@cf/zai-org/glm-4.7-flash",{messages:[{role:"system",content:SYSTEM},{role:"user",content:userPrompt}],max_completion_tokens:4200,temperature:.25,response_format:{type:"json_object"},chat_template_kwargs:{enable_thinking:false,clear_thinking:true}});
+ const message=result?.choices?.[0]?.message||result?.result?.choices?.[0]?.message;
+ let raw=message?.content||result?.response||result?.result?.response||"";
+ if(Array.isArray(raw))raw=raw.map(x=>typeof x==="string"?x:(x?.text||"")).join("\\n");
+ if(typeof raw!=="string"||!raw.trim())return {ok:false,error:"Workers AI returned an empty answer"};
+ let spec;
+ try{const clean=raw.replace(/^\\s*```(?:json)?\\s*/i,"").replace(/\\s*```\\s*$/,"").trim();spec=JSON.parse(clean)}
+ catch(e){return {ok:false,error:"AI returned invalid or truncated JSON",detail:raw.slice(-260)}}
+ const normalized=normalize(spec,selectedType,textureMode,prompt);
+ if(normalized.layers.length<6)return {ok:false,error:"AI did not provide six usable particle layers",detail:"model layers="+String(Array.isArray(spec.layers)?spec.layers.length:typeof spec.layers)+", visualLayers="+String(Array.isArray(spec.visualLayers)?spec.visualLayers.length:typeof spec.visualLayers)};
+ return {ok:true,provider:"Cloudflare Workers AI",model:"@cf/zai-org/glm-4.7-flash",mode,requestedType,detectedType:selectedType,style,quality,textureMode,spec:normalized};
+}
+export class VFXJobs {
+ constructor(state,env){this.state=state;this.env=env;}
+ async fetch(request){
+  const url=new URL(request.url);
+  if(request.method==="POST"&&url.pathname==="/start"){
+   const input=await request.json();
+   await this.state.storage.put("job",{status:"running",createdAt:Date.now()});
+   this.state.waitUntil(this.run(input));
+   return json({ok:true,status:"running"});
+  }
+  if(request.method==="GET"&&url.pathname==="/status"){
+   return json(await this.state.storage.get("job")||{status:"missing"});
+  }
+  return json({ok:false,error:"Unknown job operation"},404);
+ }
+ async run(input){
+  try{const result=await buildVFX(input,this.env);await this.state.storage.put("job",result.ok?{status:"complete",result}:{status:"error",error:result.error,detail:result.detail||""});}
+  catch(e){await this.state.storage.put("job",{status:"error",error:String(e).slice(0,400)});}
+ }
+}
 export default {
  async fetch(request,env){
   const url=new URL(request.url);
   if(request.method==="OPTIONS")return new Response(null,{status:204,headers:{"access-control-allow-origin":"*","access-control-allow-methods":"GET,POST,OPTIONS","access-control-allow-headers":"content-type,x-aetherforge-token"}});
   if(request.method==="GET"&&url.pathname==="/health")return json({ok:true,service:"AetherForge Workers AI",provider:"Cloudflare Workers AI",models:MODELS,configured:Boolean(env.AI)});
-  if(request.method!=="POST"||url.pathname!=="/v1/generate")return json({ok:false,error:"Not found"},404);
+  if(request.method==="POST"&&url.pathname==="/v1/jobs"){
+    if(!env.JOBS)return json({ok:false,error:"Durable Object JOBS binding missing"},503);
+    const input=await request.json(); const jobId=crypto.randomUUID();
+    const id=env.JOBS.idFromName(jobId); const stub=env.JOBS.get(id);
+    const started=await stub.fetch("https://jobs/start",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(input)});
+    const state=await started.json(); return json({ok:true,jobId,status:state.status});
+   }
+   if(request.method==="GET"&&url.pathname.startsWith("/v1/jobs/")){
+    if(!env.JOBS)return json({ok:false,error:"Durable Object JOBS binding missing"},503);
+    const jobId=url.pathname.split("/").pop(); let id; try{id=env.JOBS.idFromName(jobId)}catch{return json({ok:false,error:"Invalid job id"},400)}
+    const stub=env.JOBS.get(id); const response=await stub.fetch("https://jobs/status",{method:"GET"}); return new Response(response.body,{status:response.status,headers:{"content-type":"application/json","cache-control":"no-store"}});
+   }
+   if(request.method!=="POST"||url.pathname!=="/v1/generate")return json({ok:false,error:"Not found"},404);
   if(!env.AI)return json({ok:false,error:"Workers AI binding missing. Add [ai] binding = AI in wrangler.toml."},503);
   let input;try{input=await request.json()}catch{return json({ok:false,error:"Invalid JSON"},400)}
   const prompt=typeof input.prompt==="string"?input.prompt.trim():"";
