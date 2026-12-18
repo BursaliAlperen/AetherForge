@@ -1,21 +1,22 @@
 {
-  "name": "AQUIL Sprite / Flipbook Texture Library",
-  "version": "1.0.0",
-  "theme": "Homestead v1 (7x0)",
-  "assetPolicy": "Only IDs supplied by the project owner are included. Asset ownership, moderation status, and availability are not verified by this catalog.",
-  "textures": [
-    {"id":"7435090396","uri":"rbxassetid://7435090396","name":"Volcanic Smoke","category":"smoke","recommendedUse":"Smoke, ash, dark plume","flipbookGrid":"None"},
-    {"id":"104640407878363","uri":"rbxassetid://104640407878363","name":"Impact Burst","category":"impact","recommendedUse":"Impact flash, explosion base","flipbookGrid":"None"},
-    {"id":"7483882144","uri":"rbxassetid://7483882144","name":"Embers and Sparks","category":"spark","recommendedUse":"Embers, sparks, small energy particles","flipbookGrid":"None"},
-    {"id":"7382246703","uri":"rbxassetid://7382246703","name":"Energy Beam","category":"beam","recommendedUse":"Energy streaks and beam accents","flipbookGrid":"None"},
-    {"id":"10418703650","uri":"rbxassetid://10418703650","name":"Rotating Inferno","category":"spiral","recommendedUse":"Rotating flame and spiral accents","flipbookGrid":"None"}
+  "name":"AQUIL Sprite / Flipbook / Decal Texture Library",
+  "version":"1.1.0",
+  "theme":"Homestead v1 (7x0)",
+  "assetPolicy":"IDs were supplied by the project owner. Ownership, moderation, availability and actual sprite-sheet layouts are not independently verified.",
+  "textures":[
+    {"id":"125642517214853","uri":"rbxassetid://125642517214853","name":"Anime Flame Wisps","category":"flame","recommendedUse":"Animated flame wisps","flipbookGrid":"Grid4x4","frames":16},
+    {"id":"115360200531267","uri":"rbxassetid://115360200531267","name":"Spiral Embers","category":"spiral","recommendedUse":"Rotating ember spirals","flipbookGrid":"Grid4x4","frames":16},
+    {"id":"7484042555","uri":"rbxassetid://7484042555","name":"Cinder Sparks","category":"spark","recommendedUse":"Cinder spark bursts","flipbookGrid":"None","frames":1},
+    {"id":"8388159816","uri":"rbxassetid://8388159816","name":"Flame Rings","category":"ring","recommendedUse":"Flame rings and shockwave accents","flipbookGrid":"None","frames":1},
+    {"id":"7511840121","uri":"rbxassetid://7511840121","name":"Core Beam","category":"beam","recommendedUse":"Bright energy streaks","flipbookGrid":"None","frames":1},
+    {"id":"7435090396","uri":"rbxassetid://7435090396","name":"Volcanic Smoke","category":"smoke","recommendedUse":"Smoke and ash plumes","flipbookGrid":"None","frames":1},
+    {"id":"104640407878363","uri":"rbxassetid://104640407878363","name":"Impact Burst","category":"impact","recommendedUse":"Impact flash and explosion base","flipbookGrid":"None","frames":1},
+    {"id":"7483882144","uri":"rbxassetid://7483882144","name":"Embers and Sparks","category":"spark","recommendedUse":"Embers and small energy particles","flipbookGrid":"None","frames":1},
+    {"id":"7382246703","uri":"rbxassetid://7382246703","name":"Energy Beam","category":"beam","recommendedUse":"Beam accents","flipbookGrid":"None","frames":1},
+    {"id":"10418703650","uri":"rbxassetid://10418703650","name":"Rotating Inferno","category":"flame","recommendedUse":"Rotating flame accents","flipbookGrid":"None","frames":1},
+    {"id":"9922947813","uri":"rbxassetid://9922947813","name":"Smoke Mist Cloud","category":"smoke","recommendedUse":"Large smoke clouds","flipbookGrid":"None","frames":1},
+    {"id":"7382243964","uri":"rbxassetid://7382243964","name":"Core Flame Streak","category":"trail","recommendedUse":"Fast flame trails","flipbookGrid":"None","frames":1}
   ],
-  "flipbookLayouts": [
-    {"value":"None","frames":1},
-    {"value":"Grid2x2","frames":4},
-    {"value":"Grid4x4","frames":16},
-    {"value":"Grid8x8","frames":64},
-    {"value":"Grid16x16","frames":256}
-  ],
-  "defaultSettings": {"layout":"None","fps":24,"mode":"Loop","randomStart":true}
+  "flipbookLayouts":[{"value":"None","frames":1},{"value":"Grid2x2","frames":4},{"value":"Grid4x4","frames":16},{"value":"Grid8x8","frames":64},{"value":"Grid16x16","frames":256}],
+  "defaultSettings":{"layout":"Grid4x4","fps":24,"mode":"Loop","randomStart":true}
 }
