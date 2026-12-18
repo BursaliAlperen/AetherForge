@@ -61,10 +61,12 @@ The workflow .github/workflows/deploy.yml deploys when files under cloudflare/ c
 
 ## 4. Roblox Studio setup
 
-1. In Game Settings > Security, enable Allow HTTP Requests.
-2. Add roblox/CloudflareSkillBridge.lua as a ModuleScript named CloudflareSkillBridge under ServerScriptService.
-3. Keep the bridge and the Worker secret in server-only scripts. Do not place either in StarterPlayerScripts, ReplicatedStorage, or any LocalScript.
-4. In the existing ReplicatedStorage.AetherForge.Modules.TextureLibrary, ensure Verified maps these exact keys to these exact asset IDs. Do not add unverified assets:
+1. In Game Settings > Security, enable **Allow HTTP Requests**.
+2. In the Creator Dashboard for this experience, open Secrets and add a secret named AETHERFORGE_SECRET. Set its value to the exact same value configured in the Worker. Restrict its allowed domain to aetherforge-ai.oraa.workers.dev (do not use a wildcard).
+3. Add roblox/CloudflareSkillBridge.lua as a ModuleScript named CloudflareSkillBridge under ServerScriptService. The AetherForgeServer script requires this module server-side.
+4. The server reads the credential with HttpService:GetSecret("AETHERFORGE_SECRET"):AddPrefix("Bearer "). The secret is never stored in a LocalScript, ReplicatedStorage, or a RemoteEvent.
+5. In local Studio testing only, Roblox Secrets Store values are not available. If needed, set a temporary WorkerSecret attribute on the ServerScriptService.AetherForgeServer Script. The code reads that attribute only while RunService:IsStudio() is true. Remove the attribute before publishing; production must use Roblox Secrets Store.
+6. The existing ReplicatedStorage.AetherForge.Modules.TextureLibrary already contains the exact allowlist below. Keep Verified as the source of truth; do not add other IDs:
 
 ```lua
 TextureLibrary.Verified = {
@@ -78,44 +80,13 @@ TextureLibrary.Verified = {
 }
 ```
 
-If your existing Verified table already contains these entries, keep it as-is; do not replace unrelated library data.
+7. The connected ServerScriptService.AetherForgeServer calls the bridge with the current SkillGenerator fallback adapter:
+   - Worker success: validates six slots and ten layers per skill, resolves every texture through TextureLibrary.Verified, converts the response to the existing Recipe shape, builds the standalone ModuleScript, and stores the latest server-side pack for TestSkill.
+   - Worker failure, timeout, invalid JSON, invalid texture, or rate limit: uses the existing SkillGenerator.Generate(prompt, { element, quality, mode }) local fallback.
+   - The client receives only the generated pack and status; it never receives the bearer secret.
+8. The existing client sends the generation request ID, quality, and slot. A late Cloudflare response replaces the local preview only if it belongs to the latest request. The UI, history, code drawer, preview, and export flow are preserved.
 
-5. In the existing ServerScriptService.AetherForgeServer, require the bridge and pass the existing TextureLibrary, a server-only secret, and an adapter to your existing local SkillGenerator. The bridge intentionally receives the fallback as a callback because the current SkillGenerator method signature is owned by your Studio project and is not present in this GitHub repository.
-
-Example integration shape:
-
-```lua
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local ServerScriptService = game:GetService("ServerScriptService")
-
-local Modules = ReplicatedStorage:WaitForChild("AetherForge"):WaitForChild("Modules")
-local TextureLibrary = require(Modules:WaitForChild("TextureLibrary"))
-local SkillGenerator = require(Modules:WaitForChild("SkillGenerator"))
-local CloudflareSkillBridge = require(ServerScriptService:WaitForChild("CloudflareSkillBridge"))
-
-local WORKER_SECRET = "PASTE_THE_SAME_RANDOM_SECRET_HERE"
-
-local bridge = CloudflareSkillBridge.new({
-    Secret = WORKER_SECRET,
-    TextureLibrary = TextureLibrary,
-    Fallback = function(payload, reason)
-        -- Adapt this one call to the exact public method already exposed by your SkillGenerator.
-        return SkillGenerator.Generate(payload)
-    end,
-})
-
--- Call from the existing server-side GenerateSkill handler:
--- local result, source = bridge:Generate(player, {
---     element = "FIRE",
---     quality = "Ultra",
---     prompt = "anime flame rain with layered ember trails",
--- })
---
--- Pass the returned specification to your existing trusted VFX builder.
--- Do not let a client choose texture IDs or execute returned code.
-```
-
-The SkillGenerator.Generate(payload) line above is the adapter contract, not a claim about the current in-Studio module signature. Check that module's actual method name/arguments and change only that line. The Worker bridge itself does not alter your existing remotes or UI.
+The Roblox Secrets Store is the recommended production credential store. The temporary WorkerSecret Script attribute is for Studio-only testing and is not a production secret-management method.
 
 ## 5. Runtime and security notes
 
