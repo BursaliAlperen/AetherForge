@@ -57,7 +57,7 @@ local function message(text,isAI)
 end
 message("Hi! Describe a Roblox VFX. I will create a design, show it in the 3D viewport and prepare a complete ModuleScript.",true)
 local typeLabel=make("TextLabel",{BackgroundTransparency=1,Position=UDim2.new(0,12,1,-205),Size=UDim2.new(1,-24,0,18),Text="EFFECT TYPE",Font=Enum.Font.GothamBold,TextSize=10,TextColor3=Color3.fromRGB(105,120,145),TextXAlignment=Enum.TextXAlignment.Left},left)
-local typeHolder=make("Frame",{BackgroundTransparency=1,Position=UDim2.new(0,10,1,-147),Size=UDim2.new(1,-20,0,54)},left)
+local typeHolder=make("Frame",{BackgroundTransparency=1,Position=UDim2.new(0,10,1,-183),Size=UDim2.new(1,-20,0,36)},left)
 make("UIGridLayout",{CellSize=UDim2.new(1/3,-5,0,16),CellPadding=UDim2.fromOffset(5,4)},typeHolder)
 local typeButtons={}
 local function setType(t)
