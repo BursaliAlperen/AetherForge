@@ -338,7 +338,7 @@ function Bridge:Generate(player, payload)
     if not clean then
         return safeFallback(self, payload, validationError)
     end
-    return clean, "cloudflare"
+    return clean, "external"
 end
 
 function Bridge:ForgetPlayer(player)
