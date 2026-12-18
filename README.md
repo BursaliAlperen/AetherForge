@@ -1,75 +1,75 @@
-# AetherForge
+# AetherForge Magic Lab
 
-AetherForge is a Roblox in-experience **2D ParticleEmitter / flipbook VFX generator**. Its workflow is prompt → Cloudflare Workers AI design → 5–8 distinct 2D sprite-emitter layers → isolated preview → one complete copy-ready Luau ModuleScript.
+AetherForge is a Roblox Studio anime-stylized, VFX-only skill generator. The active pipeline is:
 
-## Non-negotiable visual rules
-- Visible VFX are 2D ParticleEmitter sprites / flipbook textures only.
-- No visible 3D meshes, spheres, rocks, rings, Parts, Trails, or Beam instances.
-- The only Part used by the generated module is an invisible, non-colliding ParticleEmitter anchor.
-- Every effect should use distinct layers with different lifetime, speed, spread, size/transparency curves, rotation and emission timing.
-- Output is one self-contained ModuleScript. No RBXM downloads or separate asset packages.
+Prompt -> Cloudflare Worker -> Workers AI -> validated skill JSON -> Roblox server -> existing EffectFactory / SkillGenerator -> preview and ModuleScript export.
 
-## AI backend — no Gemini key
-The deployed Cloudflare Worker is `https://aetherforge-ai.oraa.workers.dev`. It uses the Cloudflare Workers AI binding (`env.AI`) with `@cf/google/gemma-4-26b-a4b-it`; no Gemini key or third-party provider key is required. Cloudflare's current free allocation is 10,000 Neurons/day; usage beyond the free allocation requires a paid plan. See [Cloudflare Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/).
+## Visual contract
 
-The Worker returns a constrained particle specification, never executable code. The Roblox server validates the response and the client builds a trusted ModuleScript template from it.
+- Art direction: Anime Stylized only.
+- VFX only: no generated sounds, animations, or combat scripts.
+- Layer types: 2D ParticleEmitter, Beam, Trail, NeonRing, CoreFlash.
+- Exactly six skills per generation: Z, X, C, V, B, M2.
+- Exactly ten layers per skill.
+- Each layer includes a verified texture key, light values, brightness, z offset, emit count, lifetime, speed, size and rate.
+- Export remains a self-contained Luau ModuleScript with Effect.Play({ Parent, Origin, Direction, Scale, Loop }).
 
-## Roblox scripts
-1. `roblox/AetherForgeGitHub.server.lua` → ServerScriptService
-2. `roblox/AetherForgeGitHub.client.lua` → StarterPlayer > StarterPlayerScripts
+## Cloudflare Worker
 
-Enable **Allow HTTP Requests** in Experience Settings > Security.
+Active Worker URL: https://aetherforge-ai.oraa.workers.dev
 
-## Current effect families
-Beam-style sprite stream, dust/crater burst, fireball sprite projectile, radial shockwave sprites, flame rain streaks, aura sprite field, slash, explosion, meteor and magic circle. They are visual presets built from 2D particles, not 3D geometry.
+Active endpoint:
+- GET /health
+- POST /generate-skill
 
-## UI
-White/light workspace, dark theme toggle, free-text AI chat, prompt history, cyclic style/quality/texture-category selectors (Anime Sprite, Stylized Anime, Cel-Shaded, Painterly, Arcane, Dark Fantasy, Minimal; Performance/High/Ultra/Cinematic; Auto Best or a texture family), Generate, Improve, zoom controls, Emit View toggle, a texture image card, and a ModuleScript source panel.
+The Worker uses the Workers AI binding (env.AI) and JSON Schema output. Model tiers:
+- High: @cf/meta/llama-3.1-8b-instruct
+- Ultra: @cf/meta/llama-3.3-70b-instruct-fp8-fast
+- Extreme: @cf/meta/llama-3.3-70b-instruct-fp8-fast
 
-## Texture catalog
-The manifest now contains 104 candidate entries: 93 third-party public-reference IDs plus 11 Roblox engine built-in particle texture paths. Third-party IDs are candidates, not verified permissions/availability. The model is restricted to this allowlist and receives the chosen texture family so it can select the best matching texture. The texture card shows the first selected texture asset separately from the live effect preview.
-White/light workspace by default, dark theme toggle, AI chat/history, Generate, Improve, zoom controls, Emit View toggle and a ModuleScript source panel.
+No Gemini key or external AI_API_KEY is required. AETHERFORGE_SECRET is the required Bearer credential. AI_API_KEY is documented as an optional future BYOK secret and is not consumed by the current Workers AI binding.
 
-## Preview rendering
-Roblox ViewportFrame does not natively render ParticleEmitter instances. A preview-only MIT-licensed `ViewportEmitter` adapter renders sprite planes inside the viewport. It does not implement native flipbook animation; the separate texture card shows the selected texture, while exported gameplay ModuleScripts use native ParticleEmitter/flipbook support.
+The Worker validates the request element and quality, limits request size, applies a best-effort per-isolate IP rate guard, and normalizes invalid AI output. Missing fields and invalid texture keys are repaired from deterministic Anime Stylized recipes; emitCount is always at least one. If the AI call fails, the Worker returns deterministic fallback data with the same six-by-ten shape.
 
-## Honest status
-- Cloudflare Worker deployed with Workers AI binding. Llama 3.1 was deprecated; the Worker was updated to Gemma 4.
-- Roblox server/client code committed and copied into the current Rustudio project.
-- A Rustudio Play launch attempt timed out; a fresh runtime validation is still required.
-- AI generation has not yet been verified end-to-end against a live inference request.
-- Texture IDs in the manifest remain unverified; the model is instructed not to invent asset IDs.
-- Generated ModuleScript source is a 2D ParticleEmitter implementation. Validate in Roblox Studio before production.
+## Roblox security and integration
 
+- HttpService:RequestAsync is called only by ServerScriptService.AetherForgeServer.
+- The server reads AETHERFORGE_SECRET from Roblox Secrets Store and sends it only as the Worker Authorization header.
+- The LocalScript never receives the Worker secret.
+- Every textureKey is resolved through ReplicatedStorage.AetherForge.Modules.TextureLibrary.Verified. The bridge rejects unknown keys and IDs.
+- Worker failure, timeout, invalid JSON, or schema rejection falls back to the existing local SkillGenerator.
+- The current Roblox UI, history, preview, remotes and export flow are preserved.
 
+Verified texture keys and IDs:
 
-## Latest rendering and agent fixes (2026-12-18)
-- The Cloudflare Worker now runs a multi-turn VFX agent: the last 12 chat messages are sent as context, so follow-up edits can preserve the current effect identity.
-- The system prompt enforces one consistent selected art direction and a single coherent palette across all layers; it requests 8–12 distinct 2D ParticleEmitter layers with effect-specific composition.
-- To eliminate opaque black/white borders from unverified public textures, generation now restricts automatic texture assignment to Roblox built-in transparent particle sprite paths. The 104-entry candidate catalog remains in the manifest, but external candidates are not considered safe until their alpha channel and availability are verified. Category fallbacks cover flame, smoke, impact, aura, beam, slash and rune.
-- Built-in `rbxasset://` paths are now displayed without incorrectly prefixing `rbxassetid://` in the texture preview card.
-- Workers AI uses the free Cloudflare AI binding and `@cf/zai-org/glm-4.7-flash`; no Gemini key or AI Gateway is required. The UI now calls this Workers AI rather than claiming an AI Gateway connection.
-- The Worker was deployed successfully. Roblox Studio's live HTTP request to the Worker timed out during this test, so end-to-end Roblox generation is not yet verified in this Rustudio session.
+| Key | Asset |
+|---|---|
+| Smoke | rbxassetid://7435090396 |
+| Impact | rbxassetid://104640407878363 |
+| Spark | rbxassetid://7483882144 |
+| Beam | rbxassetid://7382246703 |
+| BeamAlt | rbxassetid://7382243964 |
+| Inferno | rbxassetid://10418703650 |
+| BaseplateStud | rbxassetid://6372755229 |
 
+BaseplateStud is a surface texture, not a particle sprite; the other six keys are preferred for particle layers.
 
-## Prompt-based Auto effect routing
-- The Roblox UI now defaults to `Auto`. In this mode, the Cloudflare Worker infers the effect architecture from the user's prompt before asking the model to design layers.
-- Supported automatic routes include Beam, Crater, Fireball, Shockwave, Flame Rain, Aura, Slash, Explosion, Meteor and Magic Circle, with English and Turkish keyword aliases.
-- Selecting a named effect type remains a manual override. A generated result does not change the selector away from Auto, so the next prompt is automatically classified again.
-- The full manual type selector now includes all ten effect architectures.
-- The Worker deployment includes the classifier and the Roblox client/server scripts compile in Rustudio. Live AI requests from the Rustudio play session timed out during this pass; end-to-end generation is not yet confirmed.
-
-
-## Cloudflare + Roblox Magic Lab
-
-The authenticated AI generation endpoint and Roblox server bridge are documented in [docs/CLOUDFLARE-ROBLOX-MAGIC-LAB.md](docs/CLOUDFLARE-ROBLOX-MAGIC-LAB.md).
+## Repository files
 
 - Worker source: [cloudflare/src/index.ts](cloudflare/src/index.ts)
 - Wrangler configuration: [cloudflare/wrangler.toml](cloudflare/wrangler.toml)
 - GitHub Actions deployment: [.github/workflows/deploy.yml](.github/workflows/deploy.yml)
-- Roblox server bridge: [roblox/CloudflareSkillBridge.lua](roblox/CloudflareSkillBridge.lua)
+- Full setup and curl tests: [docs/CLOUDFLARE-ROBLOX-MAGIC-LAB.md](docs/CLOUDFLARE-ROBLOX-MAGIC-LAB.md)
+- Server bridge: [roblox/CloudflareSkillBridge.lua](roblox/CloudflareSkillBridge.lua)
 - Server integration: [roblox/AetherForgeServer.server.lua](roblox/AetherForgeServer.server.lua)
 - Verified texture map: [roblox/TextureLibrary.lua](roblox/TextureLibrary.lua)
-- Standalone VFX exporter: [roblox/SkillGenerator.lua](roblox/SkillGenerator.lua)
+- Module exporter: [roblox/SkillGenerator.lua](roblox/SkillGenerator.lua)
 
-The Worker uses the Cloudflare Workers AI binding. A separate AI_API_KEY is not required; AETHERFORGE_SECRET is the required bearer credential. The Worker validates and normalizes all six skill slots and ten layers per skill. Roblox resolves texture keys only through the existing TextureLibrary.Verified allowlist.
+The old cloudflare/worker.js and AetherForgeGitHub*.lua files are retained as legacy references. Wrangler deploys only cloudflare/src/index.ts.
+
+## Verification status
+
+- Roblox Luau bytecode compilation passed for AetherForgeServer, CloudflareSkillBridge, AetherForgeClient and SkillGenerator.
+- A generated standalone ModuleScript compiled successfully after adding Beam and Trail export support.
+- Studio Play started and AetherForgeServer reported WorkerMode=LOCAL because no production Roblox secret was configured in the local Studio session.
+- The new Worker source has not yet been deployed with AETHERFORGE_SECRET, so a live AI request is not yet verified. Follow the setup guide to configure both secrets and deploy before marking the end-to-end connection live.
