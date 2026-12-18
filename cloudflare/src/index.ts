@@ -232,18 +232,13 @@ async function generate(env: Env, body: GenerateBody) {
   });
   return normalizeModel(extractObject(result),body.element,body.quality,body.prompt||"");
 }
-const requestBuckets = new Map<string,{start:number;count:number}>();
-function rateAllowed(ip: string): boolean {
-  const now = Date.now();
-  const current = requestBuckets.get(ip);
-  if (!current || now-current.start >= RATE_WINDOW_MS) {
-    requestBuckets.set(ip,{start:now,count:1});
-    if (requestBuckets.size > 1000) for (const [key,value] of requestBuckets) if (now-value.start >= RATE_WINDOW_MS) requestBuckets.delete(key);
-    return true;
-  }
-  if (current.count >= RATE_MAX) return false;
-  current.count += 1;
-  return true;
+async function rateAllowed(env: Env, ip: string): Promise<boolean> {
+  if (!env.JOBS) return false;
+  const stub = env.JOBS.get(env.JOBS.idFromName("rate:" + ip));
+  const response = await stub.fetch("https://aetherforge-jobs/rate", { method: "POST" });
+  if (!response.ok) return false;
+  const data = await response.json() as { allowed?: boolean };
+  return data.allowed === true;
 }
 
 export default {
@@ -263,7 +258,8 @@ export default {
     const len = Number(request.headers.get("Content-Length")||0);
     if (len>MAX_BODY_BYTES) return json({error:"Request body too large"},413);
     const ip = request.headers.get("CF-Connecting-IP")||"unknown";
-    if (!rateAllowed(ip)) return json({error:"Rate limit exceeded"},429);
+    try { if (!await rateAllowed(env,ip)) return json({error:"Rate limit exceeded"},429); }
+    catch { return json({error:"Rate limiter unavailable"},503); }
     let raw: string;
     try { raw=await request.text(); } catch { return json({error:"Could not read request"},400); }
     if (new TextEncoder().encode(raw).byteLength>MAX_BODY_BYTES) return json({error:"Request body too large"},413);
